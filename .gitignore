@@ -1,0 +1,41 @@
+# ==============================================================================
+# Visual Studio Code
+# ==============================================================================
+# Editor-Konfigurationen und temporäre Arbeitsbereich-Zustände ignorieren
+.vscode/
+*.code-workspace
+.history/
+
+# ==============================================================================
+# JetBrains IDEs (z. B. PyCharm, IntelliJ IDEA, WebStorm)
+# ==============================================================================
+# Projektmetadaten, Workspace-Zustände und Moduldateien ignorieren
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# ==============================================================================
+# Python & Caches (Best Practice zur Vermeidung von Artefakten)
+# ==============================================================================
+# Bytecode und Python-Laufzeit-Caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Test- und Linting-Caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Lokale virtuelle Umgebungen
+.venv/
+venv/
+env/
+
+# ==============================================================================
+# Betriebssystem-spezifische Hilfsdateien
+# ==============================================================================
+.DS_Store
+Thumbs.db
