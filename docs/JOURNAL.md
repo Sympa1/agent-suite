@@ -6,6 +6,14 @@
 
 ---
 
+## [2026-11-24] – Verifikations-Pipeline angepasst: Automatischer Unit-Test & manuelle E2E-/Audit-Gates zur Token-Schonung
+- **Durchgeführte Änderungen:**
+  - **Automatischer Unit-Test nach Feature-Abschluss (`AGENTS.md` §6.1–6.3, `GEMINI.md` §2, §4):** Nach Fertigstellung eines Features oder Bugfixes durch den `coder` wird standardmäßig und automatisch ausschließlich der **Unit-Test** durch den `tester`-Agenten (`Model="flash"`) ausgeführt.
+  - **Manuelle Trigger für E2E-Tests & Security-Audit:** **End-to-End-Tests** (`test-e2e` / `test-ui`) sowie das **Security-Audit** (`security-specialist`, zwingend `Model="pro"` / `"inherit"`) werden zur massiven Schonung von Token-Kontingenten und Laufzeit **nicht mehr automatisch**, sondern **nur noch manuell auf ausdrücklichen Wunsch des Nutzers** getriggert (z. B. vor Releases oder größeren Architektur-Änderungen).
+  - **Definition of Done angepasst:** Ein Feature gilt als verifiziert, wenn der automatisierte Unit-Test mit Exit-Code 0 bestanden hat; E2E und Security-Audit sind optionale manuelle Release-Gates.
+- **Architekturentscheidungen (Warum):** Vermeidung unnötigen Tokenverbrauchs und hoher Latenzen bei iterativer Feature-Entwicklung, während die strikte Modell-Kaskadierung (`tester` auf `flash`, `security-specialist` auf `pro`/`inherit`) und die Sicherheitsprüfung für manuelle Freigaben vollumfänglich erhalten bleiben.
+- **Verifikation:** Template- und Regeldiff geprüft, Frontmatter-Konsistenz aller 12 Skills verifiziert.
+
 ## [2026-11-22 06:50] – Kontinuierliche `.gitignore`-Pflege (inkl. Build- & IDE-Ausschlüssen) in `GEMINI.md.template` & `gitignore-analyzer` ergänzt
 - **Durchgeführte Änderungen:**
   - `templates/GEMINI.md.template` um die verbindliche Regel zur kontinuierlichen `.gitignore`-Pflege über den Skill `gitignore-analyzer` (`Model="flash_lite"`) inkl. Ausschluss von Build-Dateien und IDE-Verzeichnissen erweitert.

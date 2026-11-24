@@ -43,15 +43,18 @@ Dieses Repository ist ein kompakter **Antigravity-Vorlagen-Baukasten** und Nachs
 
 ---
 
-## 3. Standard-Multi-Agenten-Workflow (4-Agenten End-to-End Pipeline)
+## 3. Standard-Multi-Agenten-Workflow (Automatischer Unit-Test & Manuelle E2E-/Audit-Gates)
 
-Für komplexe Features, Refactorings und Sicherheitsprüfungen gilt das **4-Agenten-Pipeline-Muster** mit paralleler Verifikation und **Fail-Fast Kill-Switch** (Details in [`docs/MULTI_AGENT_GUIDE.md`](docs/MULTI_AGENT_GUIDE.md)):
+Für Features, Bugfixes und Refactorings gilt das folgende, token-optimierte Multi-Agenten-Muster (Details in [`docs/MULTI_AGENT_GUIDE.md`](docs/MULTI_AGENT_GUIDE.md)):
 
 1. 🔍 **`researcher` (Read-Only Voranalyse, `Model="flash"`):** Keine Schreibrechte (`enable_write_tools=False`). Analysiert Code & `docs/JOURNAL.md` und übergibt eine Handover-Spec an den `coder`.
 2. 🛠️ **`coder` (Branch-Worker, `Model="pro"` / `"inherit"`):** Arbeitet strukturiert Aufgabe nach Aufgabe im eigenen Branch (`feat/<name>` bzw. `bug/<name>`, `Workspace="branch"`), streng nach `AGENTS.md`. Committet ausschließlich im eigenen Branch mit deutschen Commit-Nachrichten. Fachliche Rückfragen ➔ Nutzer; technische Plan-Abweichungen ➔ `researcher`.
-3. 🧪 **Parallele Verifikation (`tester` + `security-specialist`):** Starten parallel nach Abschluss des `coder`. Der `tester` läuft tokensparsam (`Model="flash"`), der `security-specialist` läuft **zwingend auf `Model="pro"` / `"inherit"`** (ausdrücklich von der Token-Sparsamkeit ausgenommen!) und prüft mit `security-audit` inkl. `check_downloads.py`.
-4. 🛑 **Fail-Fast Kill-Switch & Merge-Freigabe:** Bei Testfehlern bricht das laufende Security-Audit sofort ab (`manage_subagents(Action="kill")`), und der `coder` behebt erst den Fehler. Nach grüner Verifikation fragt der Agent aktiv beim Nutzer nach – erst nach dessen Absegnung führt der Agent den Merge auf `dev` (Sammel-Branch) oder `main`/`master` durch und löscht den erledigten `feat/`-/`bug/`-Branch.
-5. 💡 **Modell-Kaskadierung für Routine-Skills:** Einfache Aufgaben & Skills (Tests wie `unit-testing`/`test-ui`/`test-e2e`, `code-quality-linting`, `gitignore-analyzer`, Doku-Skills) werden mit **`flash`** / **`flash_lite`** ausgeführt – **`security-audit` bleibt immer auf High-End (`pro`/`inherit`)**.
+3. 🧪 **Automatisierter Unit-Test nach Feature-Abschluss (`tester`, `Model="flash"`):** Sobald ein Feature/Bugfix fertig implementiert ist, führt der `tester`-Agent automatisch **ausschließlich den Unit-Test** (`unit-testing`, Exit-Code 0) aus.
+4. 🛡️ **Manueller Trigger für End-to-End-Tests & Security-Audit (Token-Sparsamkeit):** **End-to-End-Tests** (`test-e2e` / `test-ui`) und das **Security-Audit** (`security-audit` mit `security-specialist`) werden **NUR NOCH MANUELL auf ausdrücklichen Wunsch / Trigger durch den Nutzer** ausgeführt! Sie starten nicht mehr automatisch nach jedem Feature, um Token-Kontingente und Laufzeit drastisch zu schonen.
+5. 🛑 **Fail-Fast Kill-Switch & Modell-Kaskadierung:**
+   - Die Agenten- und Modell-Logik bleibt identisch: Der `tester` läuft tokensparsam auf **`Model="flash"`**, während der `security-specialist` bei manuellem Trigger **zwingend auf High-End (`Model="pro"` / `"inherit"`)** läuft (ausdrücklich von der Sparstufe ausgenommen!).
+   - Sollten parallel beauftragte Tests und Security-Audits laufen und der `tester` meldet einen Fehler, greift der Fail-Fast Kill-Switch (`manage_subagents(Action="kill")`), und der `coder` behebt zuerst den funktionalen Fehler.
+6. 🔀 **Merge-Freigabe & Branch-Aufräumen:** Nach grünem Unit-Test (und etwaigen manuell beauftragten E2E-/Security-Läufen) fragt der Agent aktiv beim Nutzer nach, ob auf `dev` (Sammel-Branch) oder `main`/`master` gemergt werden soll. Erst nach dessen Absegnung führt der Agent den Merge durch und löscht den erledigten Branch (`git branch -d`).
 
 ---
 

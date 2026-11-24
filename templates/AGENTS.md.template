@@ -151,9 +151,10 @@ flowchart TD
     Journal[("docs/JOURNAL.md<br/>(Session-Kontext & Protokoll)")]
     Researcher["1. researcher<br/>(Code-Analyse & Lösungs-Architekt)<br/>Read-Only (enable_write_tools=False)"]
     Coder["2. coder<br/>(Branch-Implementierer)<br/>Eigener Branch (Workspace='branch')"]
-    Tester["3. tester<br/>(QA & Test-Agent)<br/>Skills: unit-testing / test-ui / test-e2e"]
-    SecSpec["4. security-specialist<br/>(Security & Supply-Chain Auditor)<br/>Read-Only | Skill: security-audit"]
-    Done(["Verifiziert im Branch (feat/ oder bug/),<br/>Berichte in docs/ & JOURNAL.md<br/>-> Nutzer wegen Merge auf dev / main fragen!"])
+    Tester["3. tester<br/>(Automatischer Unit-Test)<br/>Model='flash' | Skill: unit-testing"]
+    Done(["Feature bereit im Branch (feat/ oder bug/)<br/>Unit-Test GRÜN & JOURNAL.md aktualisiert<br/>-> Nutzer fragen wegen Merge auf dev / main!"])
+    OptE2E["Optionale E2E- / UI-Tests<br/>(Skills: test-e2e, test-ui | Model='flash')"]
+    OptSec["Optionale Security-Auditierung<br/>(security-specialist | Model='pro'/'inherit')"]
 
     Journal -.->|"1. Vorab einlesen"| Researcher
     User -->|"Aufgabe / Anforderung"| Researcher
@@ -162,15 +163,14 @@ flowchart TD
     Coder <-->|"A) Fachliche Unklarheiten:<br/>Direkte Rückfrage im Chat"| User
     Coder <-->|"B) Technische Abweichung vom Plan:<br/>send_message (Frage nach Alternative)"| Researcher
 
-    Coder -->|"Abschluss-Trigger:<br/>Paralleler Aufruf (invoke_subagent)"| Tester
-    Coder -->|"Abschluss-Trigger:<br/>Paralleler Aufruf (invoke_subagent)"| SecSpec
+    Coder -->|"Feature fertiggestellt:<br/>Automatischer Unit-Test"| Tester
+    Tester -->|"Bei Testfehler:<br/>Fehlerbericht zurück"| Coder
+    Tester -->|"Unit-Tests GRÜN (Exit-Code 0)"| Done
 
-    Tester -.->|"FEHLER GEFUNDEN (Fail-Fast!):<br/>manage_subagents(Action='kill')"| SecSpec
-    Tester -->|"Bei Testfehler:<br/>Fehlerbericht direkt zurück"| Coder
-    SecSpec -->|"Bei Security-Fund:<br/>Schwachstellen-Report zurück"| Coder
-
-    Tester -->|"Alle Tests GRÜN (Exit-Code 0)"| Done
-    SecSpec -->|"Audit PASSED (Keine Risiken)"| Done
+    User -.->|"Manueller Trigger vor Release:<br/>E2E- / UI-Tests anfordern"| OptE2E
+    User -.->|"Manueller Trigger vor Release:<br/>Security-Audit anfordern"| OptSec
+    OptE2E -->|"Ergebnis"| Done
+    OptSec -->|"Audit-Report"| Done
 ```
 
 ### 6.2 Modell-Kaskadierung & Token-Sparsamkeit (Verbindlich für `invoke_subagent`)
@@ -198,31 +198,30 @@ Um Token-Kosten und Latenz zu minimieren, werden Subagenten und Skills gezielt n
 - **Verbindliches Kommunikations- & Eskalations-Protokoll:**
   1. **Fachliche Unklarheiten / Nutzer-Rückfragen:** Hat der `coder` während der Umsetzung Rückfragen zu fachlichen Anforderungen oder wünscht er eine nicht auf der Whitelist stehende Bibliothek, **fragt er direkt den Nutzer (User)** im Chat.
   2. **Technische Abweichung vom Researcher-Plan:** Stellt der `coder` fest, dass er technisch vom Konzept des `researcher`-Agenten abweichen muss, **darf er nicht eigenmächtig abweichen**. Er kontaktiert zwingend den `researcher`-Agenten per `send_message` und **fragt nach einer technischen Alternative**.
-- **Abschluss-Trigger (Parallele Übergabe):** Sobald die Implementierung im Branch fertiggestellt ist, ruft der `coder` (bzw. der Orchestrator) **parallel** zwei Prüfer-Agenten auf:
-  - den **`tester`-Agenten** (`Model="flash"`) UND
-  - den **`security-specialist`-Agenten** (`Model="pro"` / `"inherit"`).
+- **Abschluss-Trigger (Automatischer Unit-Test & Manuelle Gate-Trigger):** Sobald die Implementierung im Branch fertiggestellt ist, ruft der `coder` (bzw. Orchestrator) **automatisch ausschließlich den `tester`-Agenten für den Unit-Test (`unit-testing`, `Model="flash"`)** auf.
+  - **End-to-End-Tests (`test-e2e` / `test-ui`) und das Security-Audit (`security-specialist`, `Model="pro"` / `"inherit"`) werden zur massiven Token- und Kontingentschonung NICHT mehr automatisch gestartet, sondern NUR NOCH MANUELL auf ausdrücklichen Wunsch / Trigger durch den Nutzer ausgeführt.**
 
 #### Rolle 3: `tester` (QA & Test-Agent)
-- **Modell & Grundlage:** Läuft tokensparsam auf **`Model="flash"`** (Tests ausführen, Ausgaben prüfen und Bericht zurückliefern erfordert kein High-End-Modell). Prüft den vom `coder` geschriebenen Code im Feature-Branch mithilfe der Skills **`.agents/skills/unit-testing/SKILL.md`** (sowie bei Bedarf `test-ui` und `test-e2e`) und dokumentiert das Ergebnis in `docs/unit_test_report.md` (ohne persönliche Systempfade).
-- **Fail-Fast / Abbruch-Regel (KRITISCH):**
-  - Stellt der `tester`-Agent **einen Fehler** (fehlschlagender Test, Syntax-/Importfehler, fehlende Pflicht-Tests) fest, wird das parallel laufende **Security-Audit des `security-specialist` sofort abgebrochen (`manage_subagents(Action="kill", ConversationIds=[...])`)**!
-  - Der Fehlerbericht geht ohne Umwege **direkt zurück an den `coder`-Agenten**. Erst nach erfolgreicher Fehlerbehebung durch den `coder` werden `tester` und `security-specialist` erneut parallel gestartet.
+- **Modell & Token-Optimierung:** Läuft tokensparsam auf **`Model="flash"`** (Tests ausführen, Logs prüfen und Bericht verfassen).
+- **Automatischer Unit-Test:** Führt nach Fertigstellung eines Features / Bugfixes automatisch den **Unit-Test** gemäß **`.agents/skills/unit-testing/SKILL.md`** aus und dokumentiert das Ergebnis in `docs/unit_test_report.md` (ohne persönliche Systempfade).
+- **Manuell getriggerte E2E- & UI-Tests:** End-to-End-Tests (**`.agents/skills/test-e2e/SKILL.md`**) und UI-Tests (**`.agents/skills/test-ui/SKILL.md`**) werden **nur noch manuell auf ausdrücklichen Wunsch des Nutzers** ausgeführt (z. B. vor Releases oder größeren UI-Umbauten).
+- **Fail-Fast / Abbruch-Regel:** Falls vom Nutzer parallel beauftragt: Stellt der `tester`-Agent einen Fehler fest, wird ein parallel laufendes Security-Audit sofort abgebrochen (`manage_subagents(Action="kill")`), und der Fehlerbericht geht direkt zurück an den `coder`.
 
 #### Rolle 4: `security-specialist` (Security & Supply-Chain Auditor)
-- **Berechtigungen & Modell (KEINE Spar-Stufe!):** Strikter Read-Only-Modus (`enable_write_tools=False`), **zwingend `Model="pro"` bzw. `"inherit"`** – das Security-Audit ist ausdrücklich von der Modell-Herabstufung ausgenommen!
-- **Grundlage:** Führt parallel zum `tester` ein umfassendes Sicherheits- und Supply-Chain-Audit gemäß **`.agents/skills/security-audit/SKILL.md`** (inkl. Prüfskript `.agents/skills/security-audit/scripts/check_downloads.py`) durch.
+- **Ausschließlich manueller Trigger (Token-Sparsamkeit):** Der `security-specialist` wird **nicht mehr automatisch nach jedem Feature gestartet**, sondern **nur noch manuell auf ausdrücklichen Wunsch / Trigger durch den Nutzer** ausgeführt (z. B. vor Releases, bei neuen externen Paketen oder sicherheitskritischen Änderungen).
+- **Berechtigungen & Modell (KEINE Spar-Stufe!):** Strikter Read-Only-Modus (`enable_write_tools=False`), läuft bei manuellem Aufruf **zwingend auf High-End (`Model="pro"` / `"inherit"`)** – das Security-Audit ist ausdrücklich von der Modell-Herabstufung ausgenommen!
+- **Grundlage:** Führt bei manuellem Trigger ein umfassendes Sicherheits- und Supply-Chain-Audit gemäß **`.agents/skills/security-audit/SKILL.md`** (inkl. Prüfskript `.agents/skills/security-audit/scripts/check_downloads.py`) durch.
 - **Aufgaben:**
-  - Prüft alle externen Libraries gegen `{{ALLOWED_LIBRARIES}}`, auf CVEs und auf bösartigen Code (Install-Hooks, Typosquatting, Telemetrie).
+  - Prüft alle externen Libraries gegen die Whitelist, auf CVEs und auf bösartigen Code (Install-Hooks, Typosquatting, Telemetrie).
   - Dokumentiert lückenlos **jeden Download und jede Installation** (**Was**, **Woher** inkl. Hash/HTTPS, **Wohin** installiert/gespeichert, **Auslöser**).
   - Scannt auf Hardcoded Secrets/API-Keys/Logins (Regex + Entropie), SQL-Injection, **Prompt-Injection (Direct & Indirect)**, Command-Injection sowie alle API-Schwachstellen inkl. **konkreter Angriffsvektoren** und erstellt `docs/security_audit_report.md`.
-- **Abbruch-Bedingung:** Wird sofort terminiert (`kill`), sobald der parallel laufende `tester`-Agent einen Fehler im Code meldet.
-
----
+- **Abbruch-Bedingung:** Wird sofort terminiert (`kill`), sobald ein parallel laufender `tester`-Lauf fehlschlägt.
 
 ## 7. Definition of Done (Abschlusskriterien)
-Eine Aufgabe gilt erst dann als vollständig abgeschlossen, wenn:
-1. Das Konzept des `researcher`-Agenten im isolierten Branch des `coder`-Agenten umgesetzt wurde.
+Eine Aufgabe (Feature / Bugfix) gilt entwicklungsseitig als abgeschlossen, wenn:
+1. Das Konzept des `researcher`-Agenten im isolierten Branch (`feat/<name>` bzw. `bug/<name>`) des `coder`-Agenten umgesetzt wurde.
 2. Linting und statische Typprüfung (`{{LINT_COMMAND}}`) fehlerfrei durchlaufen.
-3. Der **`tester`-Agent** bestätigt, dass sämtliche Tests (`{{TEST_COMMAND}}`) mit Exit-Code 0 bestehen (`docs/unit_test_report.md`).
-4. Der **`security-specialist`-Agent** das Audit gemäß `.agents/skills/security-audit/SKILL.md` mit Status `PASSED` abgeschlossen hat (`docs/security_audit_report.md`).
+3. Der **`tester`-Agent** bestätigt, dass die **Unit-Tests** (`{{TEST_COMMAND}}`) mit Exit-Code 0 bestehen (`docs/unit_test_report.md`).
+4. *(Optional / Manuell):* Falls vom Nutzer explizit getriggert: End-to-End-Tests (`test-e2e` / `docs/ui_test_report.md`) bzw. Security-Audit (`docs/security_audit_report.md`) erfolgreich abgeschlossen.
 5. Alle Änderungen und Entscheidungen chronologisch oben in **`docs/JOURNAL.md`** dokumentiert wurden.
+6. Der Agent den Nutzer aktiv gefragt hat, ob auf `dev` (Sammel-Branch) oder `main`/`master` gemergt werden soll (und ob vorab noch E2E-Tests oder ein Security-Audit gewünscht sind), und nach ausdrücklicher Absegnung der Merge durchgeführt sowie der Feature-/Bugfix-Branch gelöscht wurde (`dev` bleibt als Sammel-Branch bestehen).

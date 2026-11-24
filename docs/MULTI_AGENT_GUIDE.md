@@ -108,35 +108,33 @@ Für Features (`feat/<kurzname>`) und Bugfixes (`bug/<kurzname>`) arbeitet der `
 ### Muster 3: Dynamic Specialist Factory (`define_subagent`)
 Für wiederkehrende Prüfaufgaben (z. B. SQL-Injection-Auditor, API-Vertragsprüfer oder Accessibility-Tester) werden ad-hoc Read-Only-Spezialisten mit eng fokussiertem Prompt erzeugt.
 
-### Muster 4: End-to-End 4-Agenten-Pipeline mit Fail-Fast Kill-Switch (Standard-Workflow)
-Unser verbindliches Produktionsmuster aus [`templates/AGENTS.md.template`](../templates/AGENTS.md.template) kombiniert alle Stärken in einem geschlossenen Qualitäts- und Sicherheitsprozess:
+### Muster 4: Token-optimierte Pipeline mit automatischem Unit-Test & manuellen Gates
+Unser verbindliches Produktionsmuster aus [`templates/AGENTS.md.template`](../templates/AGENTS.md.template) kombiniert maximale Token-Sparsamkeit im Entwicklungsalltag mit vollständiger Sicherheitsabdeckung vor Releases:
 
 ```mermaid
 flowchart TD
     User(["Nutzer / Anforderung"])
     Journal[("docs/JOURNAL.md<br/>(Session-Kontext)")]
-    Res["1. researcher<br/>(Read-Only | Code-Analyse & Handover-Spec)"]
-    Coder["2. coder<br/>(Eigener Branch | Implementierung nach AGENTS.md)"]
-    Fork{"Parallele Verifikation"}
-    Tester["3a. tester<br/>(unit-testing / test-ui / test-e2e)"]
-    Sec["3b. security-specialist<br/>(Read-Only | security-audit + check_downloads.py)"]
-    Kill["Fail-Fast Kill-Switch:<br/>manage_subagents(Action='kill')"]
-    Done(["Verifiziert im Branch (feat/ oder bug/) + Berichte in docs/<br/>Nutzer wegen Merge auf dev / main fragen (danach Branch löschen)"])
+    Res["1. researcher<br/>(Read-Only | Code-Analyse & Handover-Spec | Model='flash')"]
+    Coder["2. coder<br/>(Eigener Branch | Implementierung nach AGENTS.md | Model='pro'/'inherit')"]
+    Tester["3. tester<br/>(Automatischer Unit-Test | Skill: unit-testing | Model='flash')"]
+    Done(["Feature bereit im Branch (feat/ oder bug/)<br/>Unit-Test GRÜN & docs/JOURNAL.md aktualisiert<br/>-> Nutzer wegen Merge auf dev / main fragen!"])
+    OptE2E["Manuell getriggerte E2E- / UI-Tests<br/>(Skills: test-e2e, test-ui | Model='flash')"]
+    OptSec["Manuell getriggertes Security-Audit<br/>(security-specialist | Model='pro'/'inherit')"]
 
     Journal -.->|"Zuerst lesen"| Res
     User --> Res
     Res -->|"Handover-Spec"| Coder
     Coder <-.->|"Fachliche Frage / neues Paket"| User
     Coder <-->|"Technische Plan-Abweichung"| Res
-    Coder -->|"Deutscher Commit im Branch"| Fork
-    Fork --> Tester
-    Fork --> Sec
-    Tester -->|"Test fehlgeschlagen"| Kill
-    Kill -.->|"Bricht laufendes Audit ab"| Sec
-    Kill -->|"Fehlerbericht zurück"| Coder
-    Sec -->|"Security-Fund zurück"| Coder
-    Tester -->|"Exit-Code 0"| Done
-    Sec -->|"Audit PASSED"| Done
+    Coder -->|"Feature fertiggestellt"| Tester
+    Tester -->|"Test fehlgeschlagen"| Coder
+    Tester -->|"Unit-Tests GRÜN (Exit-Code 0)"| Done
+
+    User -.->|"Manueller Trigger vor Release:<br/>E2E- / UI-Tests anfordern"| OptE2E
+    User -.->|"Manueller Trigger vor Release:<br/>Security-Audit anfordern"| OptSec
+    OptE2E -->|"Ergebnis"| Done
+    OptSec -->|"Audit PASSED"| Done
 ```
 
 ### Verbindliche Eskalations- und Sicherheitsregeln im Ablauf
@@ -144,7 +142,7 @@ flowchart TD
 2. **Klare Eskalationswege für den `coder`:**
    - **Fachliche Unklarheit oder benötigte externe Bibliothek** ➔ Direkte Rückfrage beim **Nutzer**.
    - **Technische Abweichung vom Architektur-Plan** ➔ Kein eigenmächtiges Abweichen, sondern Rückfrage nach einer Alternative beim **`researcher`** via `send_message`.
-3. **Fail-Fast Kill-Switch:** Sobald der `tester` einen Test-, Kompilier- oder Analysefehler meldet, wird das parallel laufende Security-Audit sofort per `manage_subagents(Action="kill")` gestoppt. Das spart Zeit und Rechenleistung – der `coder` behebt zuerst den funktionalen Fehler, danach starten beide Prüfer erneut parallel.
+3. **Automatischer Unit-Test & Manuelle Trigger (Token-Sparsamkeit):** Nach Fertigstellung eines Features wird standardmäßig **nur der Unit-Test** durch den `tester` (`Model="flash"`) ausgeführt. **End-to-End-Tests** (`test-e2e` / `test-ui`) und das **Security-Audit** (`security-specialist`, `Model="pro"` / `"inherit"`) werden **nur noch manuell auf Nutzerwunsch getriggert**. Werden Tests und Audit vom Nutzer parallel beauftragt, greift der **Fail-Fast Kill-Switch** (`manage_subagents(Action="kill")`), falls Tests fehlschlagen.
 4. **Kontrollierte Branch-Steuerung, `dev`-Sammel-Branch & Merge-Freigabe:** Der `coder` arbeitet sequenziell Aufgabe nach Aufgabe in `feat/<kurzname>`- bzw. `bug/<kurzname>`-Branches (neue Branches nur bei neuer Aufgabe) und committet auf Deutsch (`feat:`, `bugfix:`, `refactor:`, `test:`, `docs:`, `chore:`). Nach Fertigstellung fragt der Agent aktiv beim Nutzer nach – nach ausdrücklicher Absegnung führt der Agent den Merge auf **`dev` (Sammel-Branch)** oder **`main`/`master`** durch und räumt den erledigten `feat/`-/`bug/`-Branch per `git branch -d` auf (`dev` bleibt bestehen).
 5. **Abschluss in `docs/JOURNAL.md`:** Nach erfolgreichem QA- und Security-Gate werden die Ergebnisse (inkl. Verweis auf `docs/unit_test_report.md` und `docs/security_audit_report.md`) chronologisch oben im Projekt-Journal festgehalten.
 

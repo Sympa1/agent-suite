@@ -18,7 +18,7 @@
 ---
 
 ## 2. Core Agent Harness, Workspace & Public-Repo-Datenschutz
-- **Plan-Act-Verify & Test-Zwang:** Erst analysieren, dann isoliert im Branch umsetzen, anschließend zwingend durch automatisierte Tests (`python3 templates/.agents/skills/security-audit/scripts/check_downloads.py`) und Security-Audit verifizieren.
+- **Plan-Act-Verify & Test-Zwang:** Erst analysieren, dann isoliert im Branch umsetzen, anschließend zwingend durch automatisierte **Unit-Tests** verifizieren. **End-to-End-Tests und Security-Audits werden zur Token-Schonung nur noch manuell auf Nutzerwunsch getriggert.**
 - **Workspace-Richtlinie:** Innerhalb des Projektverzeichnisses dürfen Befehle und Tests frei ausgeführt werden; außerhalb des Workspaces besteht strikte Rückfragepflicht. Berichte und Artefakte liegen unter `docs/`.
 - **Kontinuierlich gepflegte `.gitignore` (Skill: `.agents/skills/gitignore-analyzer/SKILL.md`, `Model="flash_lite"`):** Die `.gitignore` wird laufend aktuell gehalten (insbesondere vor Commits oder bei neuen Artefakten), sodass **Build-Dateien** (`build/`, `dist/`, `target/`, `out/`, `.dart_tool/`, `__pycache__/`), **IDE-Verzeichnisse** (`.idea/`, `.vscode/`, `*.iml`, `*.code-workspace`), Caches sowie Secrets (`.env`, `*.pem`, `*.key`) zuverlässig von Git ausgenommen bleiben.
 - **Datenschutz in Berichten (`docs/*_report.md`):** Keine persönlichen Systempfade (`/home/<username>/...` oder `C:\Users\<username>\...`) in Berichten oder Dokumentationen verwenden; nutze Komponentenbezeichner oder projektrelative Pfade.
@@ -41,10 +41,10 @@
 
 ## 4. Verbindlicher 4-Agenten-Workflow & Modell-Kaskadierung
 1. **`researcher` (Read-Only, `Model="flash"`):** Analysiert Code, `docs/JOURNAL.md` & Abhängigkeiten und erstellt das Übergabe-Konzept (Handover-Spec) für den `coder`.
-2. **`coder` (Eigener Branch `feat/<name>` / `bug/<name>`, `Model="pro"` / `"inherit"`):** Arbeitet eine Aufgabe nach der anderen im isolierten Branch ab und committet ausschließlich dort mit deutschen Commit-Nachrichten (`feat: ...`, `bugfix: ...`). Nach erfolgreicher Verifikation fragt der Agent aktiv nach, ob auf `dev` (Sammel-Branch) oder `main`/`master` gemergt werden soll (nach Absegnung Merge + Löschen des erledigten `feat/`-/`bug/`-Branches).
+2. **`coder` (Eigener Branch `feat/<name>` / `bug/<name>`, `Model="pro"` / `"inherit"`):** Arbeitet eine Aufgabe nach der anderen im isolierten Branch ab und committet ausschließlich dort mit deutschen Commit-Nachrichten (`feat: ...`, `bugfix: ...`). Nach Fertigstellung automatischer Start des **Unit-Tests** durch den `tester`. Nach grünem Unit-Test fragt der Agent aktiv nach dem Merge auf `dev` oder `main`/`master`.
    - **Fachliche Rückfragen** ➔ Direkt an den **Nutzer (User)**.
    - **Technische Abweichung vom Konzept** ➔ Rückfrage nach einer Alternative an den **`researcher`** (`send_message`).
    - **Nach Fertigstellung** ➔ Paralleler Start von **`tester`** UND **`security-specialist`**.
-3. **`tester` (`Model="flash"`, Skills: `unit-testing`, `test-ui`, `test-e2e`):** Führt `python3 templates/.agents/skills/security-audit/scripts/check_downloads.py` tokensparsam aus und liefert das Testergebnis zurück. **Fail-Fast-Regel:** Bei einem Testfehler wird der parallel laufende `security-specialist` **sofort abgebrochen (`kill`)** und der Fehler direkt an den `coder` zurückgespielt.
-4. **`security-specialist` (Read-Only, zwingend `Model="pro"` / `"inherit"` – KEIN Spar-Modell!, Skill: `security-audit`):** Führt `check_downloads.py` und das Voll-Audit durch (Supply-Chain/Libraries, lückenlose Tabelle aller Downloads/Installationen mit Was/Woher/Wohin, Secrets, SQL-/Prompt-/Command-Injection sowie API-Angriffsvektoren).
-- **Token-Sparsamkeit bei Routine-Skills:** Einfache Aufgaben und Skills (`unit-testing`, `test-ui`, `test-e2e`, `ui-preview`, `code-quality-linting`, `gitignore-analyzer`, `tech-docs`, `user-docs`, `api-documentation`) laufen auf **`flash`** bzw. **`flash_lite`** – **`security-audit` ist davon ausdrücklich ausgenommen**.
+3. **`tester` (`Model="flash"`, Skill: `unit-testing` automatisch / `test-ui` & `test-e2e` nur manuell):** Führt nach jedem Feature standardmäßig und tokensparsam den Unit-Test aus. **End-to-End- und UI-Tests werden nur noch manuell auf Nutzerwunsch getriggert.**
+4. **`security-specialist` (Ausschließlich manueller Trigger auf Nutzerwunsch, zwingend `Model="pro"` / `"inherit"` – KEIN Spar-Modell!, Skill: `security-audit`):** Wird zur Token-Schonung **nicht mehr automatisch**, sondern **nur noch manuell auf ausdrücklichen Wunsch des Nutzers** ausgeführt (z. B. vor Releases oder bei neuen Bibliotheken). Führt dann `check_downloads.py` und das Voll-Audit durch.
+
