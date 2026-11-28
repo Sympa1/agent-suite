@@ -1,75 +1,73 @@
-# Antigravity Starter-Kit & Dokumentation (`agent_suite`)
+# `agent-suite` – Multi-Agenten- & Unternehmens-Assistenzplattform
 
-Kompakter Baukasten mit **wiederverwendbaren Musterdateien** (`AGENTS.md`, `GEMINI.md`, `JOURNAL.md` und 12 produktiven Skills) sowie strukturierter Dokumentation für die Entwicklung mit **Google Antigravity**.
+> Modulare, lokal und hybrid lauffähige Multi-Agenten-Assistenzplattform auf Basis von **C# (.NET 10)**, **Microsoft Semantic Kernel**, **Ollama** und offenen Standards (**MCP**, **A2A/SSE**). Zum Entwickeln und Testen nutzt sie eine **GoBD-konforme ERP-Testdatenbank samt Dummy-Daten**, ein entkoppeltes **Django-Testwiki mit Beispieldaten** sowie ein integriertes **Runtime-Cybersecurity-Harness**.
 
 ---
 
-## Verzeichnisstruktur
+## Architektur & Strikte Entkopplung (Monorepo)
 
 ```text
-ai_dev_sample/
-├── README.md                           # Diese Schnellübersicht
-├── AGENTS.md                           # Agent Harness für dieses Repository
-├── docs/                               # Ausführliche Dokumentation & Nachschlagewerke
-│   ├── ANTIGRAVITY_BASICS.md           # Grundlagen: AGENTS.md, GEMINI.md, Skills & Konventionen
-│   ├── AGENT_CHEATSHEET.md             # Spickzettel: Chat-Steuerung, @-Mentions & Slash-Commands
-│   ├── MULTI_AGENT_GUIDE.md            # Multi-Agenten-Architektur, Patterns & 4-Agenten-Pipeline
-│   ├── TEMPLATES_GUIDE.md              # Detailanleitung zu Platzhaltern, Templates & allen 12 Skills
-│   └── JOURNAL.md                      # Chronologisches Projekt-Journal dieses Repositories
-└── templates/                          # 1:1 kopierfertige Musterdateien für neue Projekte
-    ├── AGENTS.md.template              # Universelle Projekt-Richtlinien & 4-Agenten-Workflow
-    ├── GEMINI.md.template              # Hierarchische Workspace-Regeln für Antigravity
-    ├── docs/
-    │   └── JOURNAL.md.template         # Start-Vorlage für das Projekt-Journal
-    └── .agents/
-        └── skills/                     # 12 produktive Skills (Progressive Disclosure)
-            ├── api-documentation/      # OpenAPI- & Schnittstellen-Doku
-            ├── code-quality-linting/   # Statische Analyse, Formatierung & Typprüfung
-            ├── code-refactoring/       # Verhaltensbewahrendes SOLID-Refactoring
-            ├── gitignore-analyzer/     # Repo-Hygiene & Schutz vor Secret-/Artefakt-Leaks
-            ├── performance-profiling/  # Laufzeit-, Speicher- & Frame-Profiling (Messen statt Raten)
-            ├── security-audit/         # Deep Security & Supply-Chain-Audit (+ check_downloads.py)
-            ├── tech-docs/              # Technische Architektur-Doku mit Mermaid-UML
-            ├── test-e2e/               # End-to-End-Pipeline-Tests
-            ├── test-ui/                # Headless UI- & State-Machine-Tests
-            ├── ui-preview/             # Interaktive High-Res UI-Vorschau (Carousel-Artifact)
-            ├── unit-testing/           # Core-/Unit-Tests inkl. Fail-Fast-Gate
-            └── user-docs/              # Endbenutzer-Handbuch mit Diagrammen (Zero-CDN)
+agent-suite/
+├── core/                               # C# / .NET 10 Solution (AgentSuite.slnx)
+│   ├── data/
+│   │   └── mock_erp.db                 # Vorgenerierte 16-Tabellen-SQLite-ERP-Testdatenbank (Dummy-Daten)
+│   ├── scripts/
+│   │   └── create_mock_erp_db.py       # Deterministischer Zero-Dependency-Generator für mock_erp.db
+│   ├── src/
+│   │   └── AgentSuite.ErpMock/         # EF Core 10 Datenmodell (16 GoBD-Tabellen), ErpDbContext & ErpDbSeeder
+│   └── tests/
+│       ├── AgentSuite.ErpMock.Tests/   # xUnit-Tests für ErpDbContext & ErpDbSeeder
+│       └── test_mock_erp_db.py         # Python-unittest-Suite für Schema, GoBD-Kette & Idempotenz
+├── wiki/                               # Autarkes Python / Django-Testwiki (Phase 3, ohne C#-/ERP-Abhängigkeit)
+├── docs/                               # Projektdokumentation, Testberichte & Projekt-Journal
+│   ├── JOURNAL.md                      # Chronologisches Entwicklungs- & Entscheidungsprotokoll
+│   └── unit_test_report.md             # Testbericht für die Mock-ERP-Datenbank
+├── .agents/
+│   └── skills/                         # 15 Antigravity-Skills inkl. check_harness.py & check_downloads.py
+├── AGENTS.md                           # Verbindlicher Projekt-Harness, Tech-Stack-Whitelist & Konventionen
+└── .gitignore                          # Git-Regeln (inkl. !core/data/mock_erp.db für die Test-DB)
 ```
 
 ---
 
-## Schnellstart: Neues Projekt in 30 Sekunden aufsetzen
+## Aktueller Projektstatus & 4-Phasen-Fahrplan
 
+| Phase | Umfang | Status |
+| :--- | :--- | :--- |
+| **Phase 1** | **Mock-ERP (`core/`):** 16 GoBD-konforme Tabellen (`Customers`, `CustomerAddresses`, `Products`, `CustomerPriceLists`, `Orders`, `OrderItems`, `DeliveryNotes`, `DeliveryNoteItems`, `Invoices`, `InvoiceItems`, `CancellationInvoices`, `CreditNotes`, `CreditNoteItems`, `CancellationCreditNotes`, `Payments`, `CustomerNotes`) inkl. EF-Core-Modell, Seeder, SQLite-Testdatenbank `core/data/mock_erp.db` und Indirect-Prompt-Injection-Testnotiz. | ✅ **Umgesetzt** |
+| **Phase 2** | **MCP-Hub & C#-Orchestrator (`core/`):** `AgentSuite.ErpAdapter` (`ConnectionFactory` mit `IDataProtector`), `AgentSuite.McpServer` & externe MCP-Clients, `AgentSuite.Orchestrator` (Semantic Kernel + OllamaSharp, Rollen-Whitelisting, deterministischer JSON-Workflow-Runner). | ⏳ **Geplant** |
+| **Phase 3** | **Autarkes Django-Testwiki (`wiki/`):** Redaktionelles Prozess-Wiki (`WikiArticle`, `ArticleScreenshot`) samt Admin-UI und schreibgeschützter EF-Core-Leseschnittstelle (`WikiDbContext`) in C#. | ⏳ **Geplant** |
+| **Phase 4** | **Runtime-Cybersecurity-Harness (`AgentSuite.Security`):** `IFunctionInvocationFilter` als Türsteher, Human-in-the-Loop-Freigaben, `<untrusted_data>`-Isolierung, SSRF-Validierung & Red-Teaming-Evals. | ⏳ **Geplant** |
+
+---
+
+## Schnellstart & Verifikation
+
+### 1. Mock-ERP SQLite-Testdatenbank erzeugen & testen (Zero-Dependency)
 ```bash
-# 1. Zielordner im neuen Projekt anlegen:
-mkdir -p mein_projekt/.agents/skills mein_projekt/docs
+# SQLite-Testdatenbank core/data/mock_erp.db idempotent neu erzeugen / prüfen:
+python3 core/scripts/create_mock_erp_db.py
 
-# 2. Musterdateien & alle 12 Skills kopieren:
-cp templates/AGENTS.md.template mein_projekt/AGENTS.md
-cp templates/GEMINI.md.template mein_projekt/GEMINI.md
-cp templates/docs/JOURNAL.md.template mein_projekt/docs/JOURNAL.md
-cp -r templates/.agents/skills/* mein_projekt/.agents/skills/
+# Schema-, GoBD-Ketten-, Mahnstufen- und Prompt-Injection-Testdaten verifizieren:
+python3 -m unittest discover -s core/tests -p "test_*.py" -v
 ```
 
-Anschließend in `AGENTS.md`, `GEMINI.md` und `docs/JOURNAL.md` die Platzhalter (`{{PROJECT_NAME}}`, `{{PROJECT_GOAL}}`, `{{TECH_STACK}}`, `{{ALLOWED_LIBRARIES}}`, `{{TEST_COMMAND}}`, `{{LINT_COMMAND}}`) ausfüllen – fertig.
+### 2. C# / .NET 10 Solution bauen & testen *(Umgebung mit NuGet-Zugang)*
+```bash
+cd core
+dotnet restore
+dotnet build
+dotnet test
+```
+
+### 3. Harness- & Security-Scanner ausführen
+```bash
+python3 .agents/skills/harness-audit/scripts/check_harness.py
+python3 .agents/skills/security-audit/scripts/check_downloads.py .
+```
 
 ---
 
-## Kernprinzipien auf einen Blick
-
-- **4-Agenten-Workflow:** `researcher` (Read-Only) ➔ `coder` (eigener Branch) ➔ parallel `tester` + `security-specialist` (mit **Fail-Fast Kill-Switch** bei Testfehlern).
-- **Kontrollierter Git-Workflow:** Sequenziell Aufgabe nach Aufgabe in `feat/<name>`- oder `bug/<name>`-Branches (neue Branches nur bei neuer Aufgabe); `dev` als dauerhafter Sammel-Branch; deutsche Commits (`feat:`, `bugfix:`, `refactor:`, `test:`, `docs:`, `chore:`). Nach Fertigstellung fragt der Agent aktiv nach – nach deiner Absegnung mergt er auf `dev` oder `main`/`master` und löscht den erledigten `feat/`-/`bug/`-Branch sauber auf.
-- **Konventionen:** Englische Code-Bezeichner, `sBuffy`/`iBuffy` für lokale Puffer/Zähler, deutsche *Warum*-Kommentare, strikte Bibliotheks-Whitelist und keine persönlichen Systempfade in `docs/*_report.md`.
-
----
-
-## Ausführliche Dokumentation (`docs/`)
-
-| Dokument | Wann lesen? |
-| :--- | :--- |
-| [**`docs/ANTIGRAVITY_BASICS.md`**](docs/ANTIGRAVITY_BASICS.md) | Wie `AGENTS.md`, `GEMINI.md`, `.agents/skills/` (Progressive Disclosure) und die Projekt-Konventionen im Detail funktionieren. |
-| [**`docs/AGENT_CHEATSHEET.md`**](docs/AGENT_CHEATSHEET.md) | Spickzettel für die tägliche Arbeit im Chat: Prompt-Vorlagen, `@`-Mentions, Slash-Commands und Agent Harness. |
-| [**`docs/MULTI_AGENT_GUIDE.md`**](docs/MULTI_AGENT_GUIDE.md) | Vertiefung zu Multi-Agenten-Systemen, Design Patterns, `define_subagent` / `invoke_subagent`, Workspace-Modi und der 4-Agenten-Pipeline. |
-| [**`docs/TEMPLATES_GUIDE.md`**](docs/TEMPLATES_GUIDE.md) | Vollständige Referenz aller Platzhalter (`{{...}}`), Musterdateien, aller 12 Skills und des `security-audit`-Scanners. |
-| [**`docs/JOURNAL.md`**](docs/JOURNAL.md) | Chronologisches Entwicklungs- und Änderungsprotokoll dieses Repositories. |
+## Lizenz & Konventionen
+- **Lizenz:** MIT-Lizenz
+- **Richtlinien:** Alle verbindlichen Architektur-, Whitelist- und Code-Konventionen (`sBuffy` / `iBuffy`, englische Bezeichner, deutsche *Warum*-Kommentare, strikte Bibliotheks-Whitelist ohne Dapper) sind in [`AGENTS.md`](AGENTS.md) definiert.

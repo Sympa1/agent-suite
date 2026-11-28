@@ -6,6 +6,17 @@
 
 ---
 
+## [2026-11-28 21:30] – Projekt-README für `agent-suite` aktualisiert
+- **Durchgeführte Änderungen:**
+  - `README.md` vollständig von den alten `ai_dev_sample`-Platzhaltern bereinigt und auf die tatsächliche `agent-suite`-Monorepo-Struktur (`core/`, `wiki/`, `docs/`, `.agents/skills/`), den aktuellen Stand von Phase 1 (`mock_erp.db` mit Dummy-Daten, `AgentSuite.ErpMock`) sowie die Phasen 2–4 angepasst.
+- **Architekturentscheidungen (Warum):**
+  - Klare Abgrenzung zwischen bereits umgesetzter Phase 1 und den geplanten Phasen 2–4 sowie dokumentierte Schnellstart-Befehle für die Python- und .NET-Verifikation.
+- **Verifikation:** `check_harness.py & check_downloads.py PASSED`
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe durch den Nutzer `feat/update-readme` in `dev` mergen und auf `origin/dev` pushen.
+
+---
+
 ## [2026-11-28 20:14] – Phase 1: Aufbau der 16-Tabellen-Mock-ERP-Datenbank (`mock_erp.db` & `AgentSuite.ErpMock`)
 - **Durchgeführte Änderungen:**
   - C# / .NET 10 Solution `core/AgentSuite.slnx` mit den Projekten `core/src/AgentSuite.ErpMock/` und `core/tests/AgentSuite.ErpMock.Tests/` angelegt.
