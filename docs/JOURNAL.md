@@ -6,6 +6,22 @@
 
 ---
 
+## [2026-11-28 20:14] – Phase 1: Aufbau der 16-Tabellen-Mock-ERP-Datenbank (`mock_erp.db` & `AgentSuite.ErpMock`)
+- **Durchgeführte Änderungen:**
+  - C# / .NET 10 Solution `core/AgentSuite.slnx` mit den Projekten `core/src/AgentSuite.ErpMock/` und `core/tests/AgentSuite.ErpMock.Tests/` angelegt.
+  - Vollständiges EF-Core-Datenmodell für alle 16 GoBD-konformen Tabellen erstellt (`ErpEnums.cs`, `MasterDataEntities.cs`, `SalesAndLogisticsEntities.cs`, `InvoicingGobdEntities.cs`, `PaymentAndCrmEntities.cs`), konfiguriert in `ErpDbContext.cs` inklusive `ErpDbSeeder.cs` und xUnit-Tests (`ErpDbContextAndSeederTests.cs`).
+  - Zero-Dependency-SQLite-Generator `core/scripts/create_mock_erp_db.py` und Testsuite `core/tests/test_mock_erp_db.py` erstellt und die reale SQLite-Datenbank `core/data/mock_erp.db` generiert und befüllt.
+  - Unit-Test-Bericht in `docs/unit_test_report.md` dokumentiert.
+- **Architekturentscheidungen (Warum):**
+  - Enums werden in EF Core (`HasConversion<string>()`) und SQLite identisch als lesbare Strings (`Billing`/`Shipping`, `Open`/`PartiallyPaid`/`Paid`/`Cancelled` etc.) gespeichert und über `CHECK`-Constraints sowie `ON DELETE RESTRICT` GoBD-konform abgesichert.
+  - Zusätzlich zum C#-EF-Core-Code wurde `core/scripts/create_mock_erp_db.py` (reine Python-Standardbibliothek `sqlite3`) bereitgestellt, sodass `core/data/mock_erp.db` auch in Offline-Umgebungen ohne NuGet-Cache sofort mit realistischen KMU-Testdaten (6 Kunden, 12 Artikel, Teillieferung, Mahnstufe 3 + Liefersperre, Stornorechnung `ST-RE-2026-001`, Teil-Gutschrift `GS-2026-001`, Stornogutschrift `ST-GS-2026-001` und Indirect-Prompt-Injection-Testnotiz) einsatzbereit ist.
+- **Verifikation:** `test_mock_erp_db.py PASSED`, `check_downloads.py PASSED`, `check_harness.py PASSED` (`dotnet test` mangels Offline-NuGet-Cache nicht ausführbar).
+- **Offene Punkte / Nächste Schritte:**
+  - `dotnet restore && dotnet test` in einer Umgebung mit NuGet-Zugang ausführen.
+  - Nach Merge-Freigabe durch den Nutzer `feat/mock-erp-db` in `dev` mergen; anschließend Datenbank 2 (Wiki) & Datenbank 3 (Orchestrator/Config) spezifizieren.
+
+---
+
 ## [2026-11-28 19:57] – Initialisierung des `agent-suite` Monorepos, Agent Harness & Skill-Sets
 - **Durchgeführte Änderungen:**
   - Modulare Monorepo-Verzeichnisstruktur angelegt: `core/` (C# / .NET 10 Solution), `wiki/` (Python / Django-Wiki-Modul), `docs/` (Projektdokumentation & Journal) und `.agents/skills/` (Projekt-Skills).
