@@ -10,7 +10,7 @@
 - **Durchgeführte Änderungen:**
   - C# / .NET 10 Solution `core/AgentSuite.slnx` mit den Projekten `core/src/AgentSuite.ErpMock/` und `core/tests/AgentSuite.ErpMock.Tests/` angelegt.
   - Vollständiges EF-Core-Datenmodell für alle 16 GoBD-konformen Tabellen erstellt (`ErpEnums.cs`, `MasterDataEntities.cs`, `SalesAndLogisticsEntities.cs`, `InvoicingGobdEntities.cs`, `PaymentAndCrmEntities.cs`), konfiguriert in `ErpDbContext.cs` inklusive `ErpDbSeeder.cs` und xUnit-Tests (`ErpDbContextAndSeederTests.cs`).
-  - Zero-Dependency-SQLite-Generator `core/scripts/create_mock_erp_db.py` und Testsuite `core/tests/test_mock_erp_db.py` erstellt und die reale SQLite-Datenbank `core/data/mock_erp.db` generiert und befüllt.
+  - Zero-Dependency-SQLite-Generator `core/scripts/create_mock_erp_db.py` und Testsuite `core/tests/test_mock_erp_db.py` erstellt und die reale SQLite-Datenbank `core/data/mock_erp.db` generiert, befüllt und per `!core/data/mock_erp.db` in `.gitignore` direkt ins Repository aufgenommen.
   - Unit-Test-Bericht in `docs/unit_test_report.md` dokumentiert.
 - **Architekturentscheidungen (Warum):**
   - Enums werden in EF Core (`HasConversion<string>()`) und SQLite identisch als lesbare Strings (`Billing`/`Shipping`, `Open`/`PartiallyPaid`/`Paid`/`Cancelled` etc.) gespeichert und über `CHECK`-Constraints sowie `ON DELETE RESTRICT` GoBD-konform abgesichert.
