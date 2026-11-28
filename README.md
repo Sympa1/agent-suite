@@ -10,16 +10,24 @@
 agent-suite/
 ├── core/                               # C# / .NET 10 Solution (AgentSuite.slnx)
 │   ├── data/
-│   │   └── mock_erp.db                 # Vorgenerierte 16-Tabellen-SQLite-ERP-Testdatenbank (Dummy-Daten)
+│   │   ├── mock_erp.db                 # Vorgenerierte 16-Tabellen-SQLite-ERP-Testdatenbank (Dummy-Daten)
+│   │   └── orchestrator.db             # Vorgenerierte Orchestrator-/Workflow-/Persona-SQLite-DB (DB 3)
 │   ├── scripts/
-│   │   └── create_mock_erp_db.py       # Deterministischer Zero-Dependency-Generator für mock_erp.db
+│   │   ├── create_mock_erp_db.py       # Deterministischer Zero-Dependency-Generator für mock_erp.db
+│   │   └── create_orchestrator_db.py   # Deterministischer Zero-Dependency-Generator für orchestrator.db
 │   ├── src/
 │   │   ├── AgentSuite.ErpMock/         # EF Core 10 Datenmodell (16 GoBD-Tabellen), ErpDbContext & ErpDbSeeder
-│   │   └── AgentSuite.WikiReader/      # Schreibgeschützter EF-Core-Lesekontext (WikiDbContext) auf wiki.db
+│   │   ├── AgentSuite.ErpAdapter/      # ConnectionFactory (aeins/PostgreSQL/MSSQL/SQLite) mit IDataProtector
+│   │   ├── AgentSuite.WikiReader/      # Schreibgeschützter EF-Core-Lesekontext (WikiDbContext) auf wiki.db
+│   │   ├── AgentSuite.Security/        # Runtime-Harness (IFunctionInvocationFilter, <untrusted_data>, SsrfGuard)
+│   │   ├── AgentSuite.Orchestrator/    # OrchestratorDbContext (DB 3), Semantic Kernel + OllamaSharp, JSON-Workflows
+│   │   └── AgentSuite.McpServer/       # Offizieller MCP-Server (ERP- & Wiki-Tools) + ExternalMcpClientRegistry
 │   └── tests/
 │       ├── AgentSuite.ErpMock.Tests/   # xUnit-Tests für ErpDbContext & ErpDbSeeder
 │       ├── AgentSuite.WikiReader.Tests/# xUnit-Tests für Read-Only-Erzwingung im WikiDbContext
-│       └── test_mock_erp_db.py         # Python-unittest-Suite für Schema, GoBD-Kette & Idempotenz
+│       ├── AgentSuite.Phase2.Tests/    # xUnit-Tests für ConnectionFactory, Security, Workflows & DB 3
+│       ├── test_mock_erp_db.py         # Python-unittest-Suite für Schema, GoBD-Kette & Idempotenz
+│       └── test_orchestrator_db.py     # Python-unittest-Suite für Datenbank 3 (orchestrator.db)
 ├── wiki/                               # Autarkes Python / Django-Testwiki (ohne C#-/ERP-Abhängigkeit)
 │   ├── data/
 │   │   └── wiki.db                     # Vorgenerierte SQLite-Wiki-Testdatenbank (Prozessanleitungen)
@@ -55,13 +63,14 @@ agent-suite/
 
 ## Schnellstart & Verifikation
 
-### 1. Mock-ERP & Wiki SQLite-Testdatenbanken erzeugen & testen (Zero-Dependency)
+### 1. Mock-ERP, Wiki & Orchestrator SQLite-Datenbanken erzeugen & testen (Zero-Dependency)
 ```bash
-# SQLite-Testdatenbanken idempotent neu erzeugen / prüfen:
+# Alle 3 SQLite-Datenbanken idempotent neu erzeugen / prüfen:
 python3 core/scripts/create_mock_erp_db.py
+python3 core/scripts/create_orchestrator_db.py
 python3 wiki/scripts/create_wiki_db.py
 
-# Schema-, GoBD-Ketten-, Mahnstufen- und Wiki-/Prompt-Injection-Testdaten verifizieren:
+# Schema-, GoBD-Ketten-, Mahnstufen-, Orchestrator- und Wiki-/Prompt-Injection-Testdaten verifizieren:
 python3 -m unittest discover -s core/tests -p "test_*.py" -v
 python3 -m unittest discover -s wiki/tests -p "test_*.py" -v
 ```

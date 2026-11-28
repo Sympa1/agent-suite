@@ -6,6 +6,24 @@
 
 ---
 
+## [2026-11-28 23:24] – Phase 2 & 4: `ErpAdapter`, `Security`, `Orchestrator` (Datenbank 3) & `McpServer`
+- **Durchgeführte Änderungen:**
+  - `AgentSuite.ErpAdapter` (`ConnectionFactory` für `MockSqlite`, `AeinsPostgreSql`, `PostgreSql`, `MsSql` mit `IDataProtector`-Verschlüsselung und Audit-Maskierung) erstellt.
+  - `AgentSuite.Security` (`AgentSafetyFunctionFilter` als `IFunctionInvocationFilter`, `UntrustedDataIsolator` mit `<untrusted_data>`-Kapselung und Tag-Escaping sowie `SsrfGuard` gegen Loopback-/Private-/Metadata-IPs) implementiert.
+  - `AgentSuite.Orchestrator` mit Datenbank 3 (`OrchestratorDbContext`, `OrchestratorDbSeeder`, `DeterministicWorkflowRunner` ohne `eval`/Reflection, `SemanticKernelHostFactory` für OllamaSharp) aufgebaut.
+  - Zero-Dependency-Generator `core/scripts/create_orchestrator_db.py` + `core/tests/test_orchestrator_db.py` erstellt und `core/data/orchestrator.db` generiert (`!core/data/orchestrator.db` in `.gitignore`).
+  - `AgentSuite.McpServer` (`ErpMcpTools`, `WikiMcpTools`, `ExternalMcpClientRegistry`, `Program.cs`) und `AgentSuite.Phase2.Tests` erstellt und in `core/AgentSuite.slnx` registriert.
+- **Lizenzprüfung (MIT-Kompatibilität gemäß `AGENTS.md`):**
+  - `Microsoft.SemanticKernel` (`MIT`), `ModelContextProtocol.AspNetCore` (`MIT`), `OllamaSharp` (`MIT`), `Microsoft.AspNetCore.DataProtection` (`MIT`), `Microsoft.AspNetCore.OpenApi` (`MIT`), `Microsoft.EntityFrameworkCore.SqlServer` (`MIT`), `Npgsql.EntityFrameworkCore.PostgreSQL` (`PostgreSQL License`, permissiv/MIT-kompatibel) – alle Pakete stehen auf der `AGENTS.md`-Whitelist und sind MIT-kompatibel.
+- **Architekturentscheidungen (Warum):**
+  - Vervollständigung der 3-Datenbanken-Architektur (`mock_erp.db`, `wiki.db`, `orchestrator.db`) bei strikter Trennung von Domänen, Geheimnisschutz via `IDataProtector` und deterministischem JSON-Workflow-Runner ohne dynamische Code-Ausführung.
+- **Verifikation:** `test_mock_erp_db.py PASSED`, `test_orchestrator_db.py PASSED`, `test_wiki_db.py PASSED`, `check_downloads.py PASSED`, `check_harness.py PASSED` (`dotnet test` mangels Offline-NuGet-Cache nicht ausführbar).
+- **Offene Punkte / Nächste Schritte:**
+  - `dotnet restore && dotnet build && dotnet test` in einer Umgebung mit NuGet-Zugang ausführen.
+  - Nach Merge-Freigabe `feat/phase2-core-orchestrator` in `dev` mergen; anschließend Frontend/SSE-Endpunkte & Red-Teaming-Evals ergänzen.
+
+---
+
 ## [2026-11-28 22:13] – Datenbank 2: Autarkes Django-Testwiki (`wiki/`) & Read-Only `WikiDbContext` (`AgentSuite.WikiReader`)
 - **Durchgeführte Änderungen:**
   - Autarkes Django-Testwiki unter `wiki/` angelegt (`manage.py`, `wiki_project/`, `knowledge/models.py` mit `WikiArticle` & `ArticleScreenshot` inkl. `ImageField`, `knowledge/admin.py`, `requirements.txt`), strikt ohne Referenzen auf C# oder das ERP.

@@ -71,8 +71,9 @@ Thumbs.db
 # 6. Lokale Datenbanken, KI-Modelle & Temp-Artefakte
 # ==============================================================================
 *.db
-# Die initialen Testdatenbanken (Mock-ERP & Wiki) werden bewusst im Repository versioniert
+# Die initialen Testdatenbanken (Mock-ERP, Wiki & Orchestrator) werden bewusst im Repository versioniert
 !core/data/mock_erp.db
+!core/data/orchestrator.db
 !wiki/data/wiki.db
 *.sqlite3
 *.sqlite3-journal

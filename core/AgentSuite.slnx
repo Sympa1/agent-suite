@@ -1,10 +1,15 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AgentSuite.ErpAdapter/AgentSuite.ErpAdapter.csproj" />
     <Project Path="src/AgentSuite.ErpMock/AgentSuite.ErpMock.csproj" />
+    <Project Path="src/AgentSuite.McpServer/AgentSuite.McpServer.csproj" />
+    <Project Path="src/AgentSuite.Orchestrator/AgentSuite.Orchestrator.csproj" />
+    <Project Path="src/AgentSuite.Security/AgentSuite.Security.csproj" />
     <Project Path="src/AgentSuite.WikiReader/AgentSuite.WikiReader.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AgentSuite.ErpMock.Tests/AgentSuite.ErpMock.Tests.csproj" />
+    <Project Path="tests/AgentSuite.Phase2.Tests/AgentSuite.Phase2.Tests.csproj" />
     <Project Path="tests/AgentSuite.WikiReader.Tests/AgentSuite.WikiReader.Tests.csproj" />
   </Folder>
 </Solution>
