@@ -6,6 +6,21 @@
 
 ---
 
+## [2026-11-28 23:28] – Gesamtprojekt vervollständigt (Phase 2/3/4-Erweiterung & entkoppeltes `frontend/`)
+- **Durchgeführte Änderungen:**
+  - `AgentSuite.Security`: `ApprovalPolicyService` (Human-in-the-Loop-Freigabe-Queue) und `RedTeamEvalRunner` (`RT-01` bis `RT-03`) ergänzt.
+  - `AgentSuite.McpServer`: `ErpMcpTools` um `Erp.GetOrderFulfillmentStatus` und `Erp.GetGobdDocumentChain` erweitert; `ErpWriteMcpTools` (`Erp.ReleaseDeliveryBlock`, `Erp.CreateCancellationInvoice`), `ExternalMcpClientRegistry.FetchToolsListAsync` sowie `AgentSuiteApiEndpoints` (A2A `/.well-known/agent.json`, `/a2a`, SSE `/api/chat/stream`, Workflows, Custom Tools, Freigaben, Audit-Logs, ERP-Profile, Red-Team) implementiert.
+  - `wiki/`: Initiale Django-Migration `0001_initial.py`, schreibgeschützte Headless-JSON-API (`/api/articles/`, `/api/articles/<slug>/`), Zero-Dependency-PNG-Generator (`generate_sample_screenshots.py`) und 4 Beispiel-Screenshots unter `wiki/media/screenshots/` ergänzt.
+  - `frontend/`: Entkoppelte Zero-CDN Web-Konsole (`index.html`, `styles.css`, `app.js`) mit Multi-Agenten-Chat (SSE/A2A), visuellem JSON-Workflow-Builder, Custom-Tool-Builder, Freigabe-Center, Red-Teaming-Panel, ERP-Adapter-Maske und Offline-Demo-Modus sowie Struktur-/XSS-Tests (`test_frontend_structure.py`) erstellt.
+  - `README.md` und `docs/unit_test_report.md` auf den Gesamtstand aktualisiert.
+- **Architekturentscheidungen (Warum):**
+  - Verzicht auf externe Frontend-CDNs oder JS-Frameworks vermeidet Supply-Chain-Risiken und sichert 100 % Offline-/Local-First-Betrieb; DOM-Aktualisierungen erfolgen ausschließlich über `textContent` und `createElement` ohne `innerHTML`/`eval`.
+- **Verifikation:** `core/tests` (2 Tests), `wiki/tests` (1 Test), `frontend/tests` (1 Test), `check_downloads.py` und `check_harness.py` alle **PASSED** (`dotnet test` & Django-Server mangels Offline-Paketcache nicht ausführbar).
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/phase2-core-orchestrator` in `dev` mergen und auf `origin/dev` pushen; in Online-Umgebung `dotnet restore && dotnet build && dotnet test` ausführen.
+
+---
+
 ## [2026-11-28 23:24] – Phase 2 & 4: `ErpAdapter`, `Security`, `Orchestrator` (Datenbank 3) & `McpServer`
 - **Durchgeführte Änderungen:**
   - `AgentSuite.ErpAdapter` (`ConnectionFactory` für `MockSqlite`, `AeinsPostgreSql`, `PostgreSql`, `MsSql` mit `IDataProtector`-Verschlüsselung und Audit-Maskierung) erstellt.

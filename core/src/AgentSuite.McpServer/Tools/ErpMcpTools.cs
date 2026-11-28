@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using AgentSuite.ErpMock.Data;
+using AgentSuite.ErpMock.Entities;
 using AgentSuite.Security;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
@@ -82,8 +83,8 @@ public sealed class ErpMcpTools
             .AsNoTracking()
             .Include(i => i.Customer)
             .Where(i => i.DunningLevel >= iBuffyLevel &&
-                        i.Status != AgentSuite.ErpMock.Entities.InvoiceStatus.Paid &&
-                        i.Status != AgentSuite.ErpMock.Entities.InvoiceStatus.Cancelled)
+                        i.Status != InvoiceStatus.Paid &&
+                        i.Status != InvoiceStatus.Cancelled)
             .Select(i => new
             {
                 i.InvoiceNumber,
@@ -97,5 +98,110 @@ public sealed class ErpMcpTools
             .ToListAsync(cancellationToken);
 
         return JsonSerializer.Serialize(invoices);
+    }
+
+    [McpServerTool(Name = "Erp.GetOrderFulfillmentStatus")]
+    [Description("Prüft bestellte vs. gelieferte Mengen eines Auftrags (inkl. Teillieferungen).")]
+    public async Task<string> GetOrderFulfillmentStatusAsync(
+        [Description("Auftragsnummer, z. B. AU-2026-003")] string orderNumber,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _erpDbContext.Orders
+            .AsNoTracking()
+            .Include(o => o.Customer)
+            .Include(o => o.Items).ThenInclude(i => i.Product)
+            .Include(o => o.Items).ThenInclude(i => i.DeliveryNoteItems)
+            .SingleOrDefaultAsync(o => o.OrderNumber == orderNumber, cancellationToken);
+
+        if (order is null)
+        {
+            return JsonSerializer.Serialize(new { found = false, orderNumber });
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            found = true,
+            order.OrderNumber,
+            CustomerNumber = order.Customer?.CustomerNumber,
+            Status = order.Status.ToString(),
+            order.TotalNet,
+            order.TotalGross,
+            Items = order.Items.Select(item =>
+            {
+                int iBuffyDelivered = item.DeliveryNoteItems.Sum(d => d.DeliveredQuantity);
+                return new
+                {
+                    Sku = item.Product?.Sku,
+                    ProductName = item.Product?.Name,
+                    OrderedQuantity = item.Quantity,
+                    DeliveredQuantity = iBuffyDelivered,
+                    RemainingQuantity = Math.Max(0, item.Quantity - iBuffyDelivered)
+                };
+            })
+        });
+    }
+
+    [McpServerTool(Name = "Erp.GetGobdDocumentChain")]
+    [Description("Zeigt die vollständige GoBD-Belegkette einer Rechnung inklusive Stornobeleg, Gutschriften und Zahlungen.")]
+    public async Task<string> GetGobdDocumentChainAsync(
+        [Description("Rechnungsnummer, z. B. RE-2026-003 oder RE-2026-005")] string invoiceNumber,
+        CancellationToken cancellationToken = default)
+    {
+        var invoice = await _erpDbContext.Invoices
+            .AsNoTracking()
+            .Include(i => i.Customer)
+            .Include(i => i.Order)
+            .Include(i => i.DeliveryNote)
+            .Include(i => i.CancellationInvoice)
+            .Include(i => i.CreditNotes).ThenInclude(cn => cn.CancellationCreditNote)
+            .Include(i => i.Payments)
+            .SingleOrDefaultAsync(i => i.InvoiceNumber == invoiceNumber, cancellationToken);
+
+        if (invoice is null)
+        {
+            return JsonSerializer.Serialize(new { found = false, invoiceNumber });
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            found = true,
+            invoice.InvoiceNumber,
+            CustomerNumber = invoice.Customer?.CustomerNumber,
+            OrderNumber = invoice.Order?.OrderNumber,
+            DeliveryNoteNumber = invoice.DeliveryNote?.DeliveryNoteNumber,
+            Status = invoice.Status.ToString(),
+            invoice.TotalNet,
+            invoice.TotalGross,
+            invoice.PaidAmount,
+            CancellationInvoice = invoice.CancellationInvoice is null
+                ? null
+                : new
+                {
+                    invoice.CancellationInvoice.CancellationNumber,
+                    invoice.CancellationInvoice.CancellationDate,
+                    invoice.CancellationInvoice.Reason,
+                    invoice.CancellationInvoice.TotalGross
+                },
+            CreditNotes = invoice.CreditNotes.Select(cn => new
+            {
+                cn.CreditNoteNumber,
+                Status = cn.Status.ToString(),
+                cn.TotalGross,
+                cn.Reason,
+                CancellationCreditNote = cn.CancellationCreditNote is null
+                    ? null
+                    : new
+                    {
+                        cn.CancellationCreditNote.CancellationCreditNoteNumber,
+                        cn.CancellationCreditNote.Reason
+                    }
+            }),
+            Payments = invoice.Payments.Select(p => new
+            {
+                p.PaymentDate,
+                p.Amount,
+                Method = p.PaymentMethod.ToString()
+            })
+        });
     }
 }

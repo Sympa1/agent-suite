@@ -44,6 +44,10 @@ env/
 htmlcov/
 staticfiles/
 media/
+# Beispiel-Screenshots des Testwikis werden bewusst versioniert
+!wiki/media/
+!wiki/media/screenshots/
+!wiki/media/screenshots/*.png
 
 # ==============================================================================
 # 4. Allgemeine Build-Artefakte & Node

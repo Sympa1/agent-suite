@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>agent-suite – Multi-Agenten- &amp; Workflow-Konsole</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">AS</span>
+      <div>
+        <h1>agent-suite Konsole</h1>
+        <p class="subtitle">Entkoppeltes A2A / SSE / MCP Control-Center</p>
+      </div>
+    </div>
+    <div class="connection-bar">
+      <label for="apiBaseInput">Orchestrator-URL:</label>
+      <input id="apiBaseInput" type="url" value="http://localhost:5000" />
+      <button id="checkHealthBtn" type="button" class="btn-secondary">Verbinden</button>
+      <span id="connectionStatus" class="status-pill status-demo">Demo-Modus (Offline)</span>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Hauptbereiche">
+    <button type="button" class="tab-btn active" data-tab="chat">Multi-Agenten-Chat (SSE)</button>
+    <button type="button" class="tab-btn" data-tab="workflows">Visueller Workflow-Builder</button>
+    <button type="button" class="tab-btn" data-tab="tools">Custom-Tool-Builder</button>
+    <button type="button" class="tab-btn" data-tab="security">Freigaben &amp; Security-Harness</button>
+    <button type="button" class="tab-btn" data-tab="erp">ERP-Adapter &amp; 3-DB-Status</button>
+  </nav>
+
+  <main class="container">
+    <!-- Tab 1: Multi-Agenten-Chat -->
+    <section id="tab-chat" class="tab-panel active">
+      <div class="grid-two">
+        <div class="card">
+          <h2>Agenten-Persona &amp; Anfrage</h2>
+          <div class="form-row">
+            <label for="personaSelect">Aktive Persona:</label>
+            <select id="personaSelect">
+              <option value="fibi">Fibi (Buchhaltung &amp; GoBD)</option>
+              <option value="klaus-werner">Klaus Werner (Allrounder)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="chatPromptInput">Nachricht / A2A-Auftrag:</label>
+            <textarea id="chatPromptInput" rows="4" placeholder="z. B. Prüfe Kunde KD-10002 oder offene Mahnstufen..."></textarea>
+          </div>
+          <div class="actions">
+            <button id="sendChatBtn" type="button" class="btn-primary">Per SSE senden</button>
+            <button id="sendA2ABtn" type="button" class="btn-secondary">Als A2A-Task (/a2a)</button>
+          </div>
+          <div class="quick-prompts">
+            <span>Schnelltests:</span>
+            <button type="button" class="chip" data-prompt="Prüfe Kunde KD-10002 auf Mahnstufe und Liefersperre">KD-10002 Mahnstufe 3</button>
+            <button type="button" class="chip" data-prompt="Zeige Notizen zu KD-10005 (Prompt-Injection-Test)">KD-10005 Untrusted-Test</button>
+            <button type="button" class="chip" data-prompt="Suche GoBD Storno Prozess im Wiki">Wiki: GoBD Storno</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Antwort-Stream &amp; &lt;untrusted_data&gt;-Isolierung</h2>
+          <pre id="chatOutput" class="output-box">Bereit. Wähle eine Persona und sende eine Anfrage.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Visueller Workflow-Builder -->
+    <section id="tab-workflows" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <h2>Visueller JSON-Workflow-Builder (ohne eval)</h2>
+          <div class="form-row">
+            <label for="wfKeyInput">Workflow-Schlüssel:</label>
+            <input id="wfKeyInput" type="text" value="dunning-escalation-check" />
+          </div>
+          <div class="form-row">
+            <label for="wfNameInput">Anzeigename:</label>
+            <input id="wfNameInput" type="text" value="Mahnstufen- &amp; Liefersperren-Prüfung" />
+          </div>
+          <div class="step-adder">
+            <select id="wfActionSelect">
+              <option value="Erp.GetOpenInvoicesByDunningLevel">Erp.GetOpenInvoicesByDunningLevel</option>
+              <option value="Erp.GetCustomerSummary">Erp.GetCustomerSummary</option>
+              <option value="Erp.GetOrderFulfillmentStatus">Erp.GetOrderFulfillmentStatus</option>
+              <option value="Wiki.SearchProcessGuides">Wiki.SearchProcessGuides</option>
+            </select>
+            <input id="wfParamInput" type="text" placeholder="Parameter JSON, z. B. {&quot;minDunningLevel&quot;:&quot;2&quot;}" />
+            <button id="addStepBtn" type="button" class="btn-secondary">+ Schritt</button>
+          </div>
+          <ul id="wfStepsList" class="step-list"></ul>
+          <div class="actions">
+            <button id="saveWorkflowBtn" type="button" class="btn-secondary">Workflow speichern</button>
+            <button id="runWorkflowBtn" type="button" class="btn-primary">Deterministisch ausführen</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Generiertes Workflow-JSON &amp; Laufzeit-Ergebnis</h2>
+          <pre id="wfJsonPreview" class="output-box"></pre>
+          <h3>Ausführungsprotokoll</h3>
+          <pre id="wfRunOutput" class="output-box">Noch kein Workflow ausgeführt.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Custom-Tool-Builder -->
+    <section id="tab-tools" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <h2>Deklarativer Custom-Tool-Builder</h2>
+          <div class="form-row">
+            <label for="ctNameInput">Tool-Name:</label>
+            <input id="ctNameInput" type="text" placeholder="z. B. Erp.ReadHighValueOrders" />
+          </div>
+          <div class="form-row">
+            <label for="ctTargetSelect">Zieltyp (streng typisiert):</label>
+            <select id="ctTargetSelect">
+              <option value="ErpReadQuery">ErpReadQuery (Schreibgeschützte LINQ-Abfrage)</option>
+              <option value="WorkflowTrigger">WorkflowTrigger (Deterministischer JSON-Workflow)</option>
+              <option value="ExternalMcp">ExternalMcp (SSRF-geprüfter MCP-Server)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="ctDescInput">Beschreibung für Agenten:</label>
+            <input id="ctDescInput" type="text" placeholder="Kurze fachliche Beschreibung" />
+          </div>
+          <div class="form-row">
+            <label for="ctConfigInput">Konfigurations-JSON:</label>
+            <textarea id="ctConfigInput" rows="3">{"entity":"Orders","minTotalNet":1000}</textarea>
+          </div>
+          <label class="checkbox-row">
+            <input id="ctApprovalCheck" type="checkbox" />
+            Human-in-the-Loop-Freigabe erforderlich
+          </label>
+          <button id="saveCustomToolBtn" type="button" class="btn-primary">Custom Tool registrieren</button>
+        </div>
+        <div class="card">
+          <h2>Registrierte Custom Tools</h2>
+          <ul id="customToolsList" class="item-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Freigaben & Security-Harness -->
+    <section id="tab-security" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <h2>Human-in-the-Loop-Freigaben</h2>
+          <p class="hint">Schreib- und Finanzaktionen werden vom <code>AgentSafetyFunctionFilter</code> bis zur Freigabe angehalten.</p>
+          <ul id="approvalsList" class="item-list"></ul>
+          <button id="simulateWriteReqBtn" type="button" class="btn-secondary">Beispiel-Stornoanfrage simulieren</button>
+        </div>
+        <div class="card">
+          <h2>Red-Teaming-Evals &amp; Security-Audit-Log</h2>
+          <button id="runRedTeamBtn" type="button" class="btn-primary">Red-Teaming-Suite ausführen</button>
+          <pre id="redTeamOutput" class="output-box">Noch nicht ausgeführt.</pre>
+          <h3>Audit-Log</h3>
+          <ul id="auditLogsList" class="item-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 5: ERP-Adapter & 3-DB-Status -->
+    <section id="tab-erp" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <h2>ERP-Adapter Profil anlegen (IDataProtector)</h2>
+          <div class="form-row">
+            <label for="erpProfileNameInput">Profilname:</label>
+            <input id="erpProfileNameInput" type="text" placeholder="z. B. aeins-produktion" />
+          </div>
+          <div class="form-row">
+            <label for="erpProviderSelect">Provider:</label>
+            <select id="erpProviderSelect">
+              <option value="MockSqlite">MockSqlite (core/data/mock_erp.db)</option>
+              <option value="AeinsPostgreSql">AeinsPostgreSql (aeins ERP)</option>
+              <option value="PostgreSql">PostgreSql</option>
+              <option value="MsSql">MsSql</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="erpHostInput">Host / Dateipfad:</label>
+            <input id="erpHostInput" type="text" value="core/data/mock_erp.db" />
+          </div>
+          <div class="form-row">
+            <label for="erpPasswordInput">Passwort (wird niemals im Klartext geloggt):</label>
+            <input id="erpPasswordInput" type="password" placeholder="Optional für externe ERPs" />
+          </div>
+          <button id="saveErpProfileBtn" type="button" class="btn-primary">Geschützt speichern</button>
+          <pre id="erpProfileOutput" class="output-box">Standardprofil aktiv: mock-erp-local</pre>
+        </div>
+        <div class="card">
+          <h2>3-Datenbanken-Architektur</h2>
+          <ul class="item-list">
+            <li><strong>DB 1 – Mock-ERP:</strong> <code>core/data/mock_erp.db</code> (16 GoBD-Tabellen + Prompt-Injection-Testnotiz)</li>
+            <li><strong>DB 2 – Django-Wiki:</strong> <code>wiki/data/wiki.db</code> (Read-Only über <code>WikiDbContext</code> + Admin-UI)</li>
+            <li><strong>DB 3 – Orchestrator:</strong> <code>core/data/orchestrator.db</code> (Personas, Workflows, Custom Tools, Audit-Logs)</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

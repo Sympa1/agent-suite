@@ -10,8 +10,8 @@
 agent-suite/
 ├── core/                               # C# / .NET 10 Solution (AgentSuite.slnx)
 │   ├── data/
-│   │   ├── mock_erp.db                 # Vorgenerierte 16-Tabellen-SQLite-ERP-Testdatenbank (Dummy-Daten)
-│   │   └── orchestrator.db             # Vorgenerierte Orchestrator-/Workflow-/Persona-SQLite-DB (DB 3)
+│   │   ├── mock_erp.db                 # DB 1: 16-Tabellen-SQLite-ERP-Testdatenbank (Dummy-Daten)
+│   │   └── orchestrator.db             # DB 3: Personas, JSON-Workflows, Custom Tools & Audit-Logs
 │   ├── scripts/
 │   │   ├── create_mock_erp_db.py       # Deterministischer Zero-Dependency-Generator für mock_erp.db
 │   │   └── create_orchestrator_db.py   # Deterministischer Zero-Dependency-Generator für orchestrator.db
@@ -19,71 +19,82 @@ agent-suite/
 │   │   ├── AgentSuite.ErpMock/         # EF Core 10 Datenmodell (16 GoBD-Tabellen), ErpDbContext & ErpDbSeeder
 │   │   ├── AgentSuite.ErpAdapter/      # ConnectionFactory (aeins/PostgreSQL/MSSQL/SQLite) mit IDataProtector
 │   │   ├── AgentSuite.WikiReader/      # Schreibgeschützter EF-Core-Lesekontext (WikiDbContext) auf wiki.db
-│   │   ├── AgentSuite.Security/        # Runtime-Harness (IFunctionInvocationFilter, <untrusted_data>, SsrfGuard)
-│   │   ├── AgentSuite.Orchestrator/    # OrchestratorDbContext (DB 3), Semantic Kernel + OllamaSharp, JSON-Workflows
-│   │   └── AgentSuite.McpServer/       # Offizieller MCP-Server (ERP- & Wiki-Tools) + ExternalMcpClientRegistry
+│   │   ├── AgentSuite.Security/        # IFunctionInvocationFilter, <untrusted_data>, SsrfGuard, Approvals & RedTeam
+│   │   ├── AgentSuite.Orchestrator/    # OrchestratorDbContext, Semantic Kernel + OllamaSharp, JSON-Workflow-Runner
+│   │   └── AgentSuite.McpServer/       # MCP-Server (/mcp), A2A (/.well-known/agent.json, /a2a) & SSE-APIs
 │   └── tests/
 │       ├── AgentSuite.ErpMock.Tests/   # xUnit-Tests für ErpDbContext & ErpDbSeeder
 │       ├── AgentSuite.WikiReader.Tests/# xUnit-Tests für Read-Only-Erzwingung im WikiDbContext
-│       ├── AgentSuite.Phase2.Tests/    # xUnit-Tests für ConnectionFactory, Security, Workflows & DB 3
+│       ├── AgentSuite.Phase2.Tests/    # xUnit-Tests für Adapter, Security, Red-Team, Approvals & Workflows
 │       ├── test_mock_erp_db.py         # Python-unittest-Suite für Schema, GoBD-Kette & Idempotenz
 │       └── test_orchestrator_db.py     # Python-unittest-Suite für Datenbank 3 (orchestrator.db)
 ├── wiki/                               # Autarkes Python / Django-Testwiki (ohne C#-/ERP-Abhängigkeit)
 │   ├── data/
-│   │   └── wiki.db                     # Vorgenerierte SQLite-Wiki-Testdatenbank (Prozessanleitungen)
-│   ├── knowledge/                      # Django-App (WikiArticle, ArticleScreenshot, Admin-Panel)
+│   │   └── wiki.db                     # DB 2: SQLite-Wiki-Testdatenbank (Prozessanleitungen)
+│   ├── media/screenshots/              # Beispiel-PNGs für die in wiki.db verlinkten Prozess-Screenshots
+│   ├── knowledge/                      # Django-App (Models, Migrations, Admin-Panel & Headless-JSON-Views)
 │   ├── scripts/
-│   │   └── create_wiki_db.py           # Deterministischer Zero-Dependency-Generator für wiki.db
+│   │   ├── create_wiki_db.py           # Deterministischer Zero-Dependency-Generator für wiki.db
+│   │   └── generate_sample_screenshots.py # Zero-Dependency-PNG-Generator
 │   ├── tests/
-│   │   └── test_wiki_db.py             # Python-unittest-Suite für Wiki-Schema & Beispieldaten
+│   │   └── test_wiki_db.py             # Python-unittest-Suite für Wiki-Schema, PNGs & Beispieldaten
 │   ├── wiki_project/                   # Django-Settings, URLs & WSGI
 │   ├── manage.py                       # Django-CLI
 │   └── requirements.txt                # Whitelist-Pakete (django, pillow, pytest, pytest-django)
+├── frontend/                           # Entkoppelte Zero-CDN Web-Konsole (A2A / SSE / REST + Demo-Modus)
+│   ├── index.html                      # Chat, Workflow-Builder, Custom-Tool-Builder, Freigaben & ERP-Adapter
+│   ├── styles.css                      # Eigenständiges Dark-Theme-CSS (ohne CDN)
+│   ├── app.js                          # SSE-/A2A-/REST-Client ohne eval/innerHTML
+│   └── tests/test_frontend_structure.py# Zero-CDN- und DOM-Sicherheits-Tests
 ├── docs/                               # Projektdokumentation, Testberichte & Projekt-Journal
-│   ├── JOURNAL.md                      # Chronologisches Entwicklungs- & Entscheidungsprotokoll
-│   └── unit_test_report.md             # Testbericht für die Mock-ERP-Datenbank
-├── .agents/
-│   └── skills/                         # 15 Antigravity-Skills inkl. check_harness.py & check_downloads.py
+├── .agents/skills/                     # 15 Antigravity-Skills inkl. check_harness.py & check_downloads.py
 ├── AGENTS.md                           # Verbindlicher Projekt-Harness, Tech-Stack-Whitelist & Konventionen
-└── .gitignore                          # Git-Regeln (inkl. !core/data/mock_erp.db für die Test-DB)
+└── .gitignore                          # Git-Regeln
 ```
 
 ---
 
-## Aktueller Projektstatus & 4-Phasen-Fahrplan
+## Projektstatus (4-Phasen-Fahrplan)
 
 | Phase | Umfang | Status |
 | :--- | :--- | :--- |
-| **Phase 1** | **Mock-ERP (`core/`):** 16 GoBD-konforme Tabellen (`Customers`, `CustomerAddresses`, `Products`, `CustomerPriceLists`, `Orders`, `OrderItems`, `DeliveryNotes`, `DeliveryNoteItems`, `Invoices`, `InvoiceItems`, `CancellationInvoices`, `CreditNotes`, `CreditNoteItems`, `CancellationCreditNotes`, `Payments`, `CustomerNotes`) inkl. EF-Core-Modell, Seeder, SQLite-Testdatenbank `core/data/mock_erp.db` und Indirect-Prompt-Injection-Testnotiz. | ✅ **Umgesetzt** |
-| **Phase 2** | **MCP-Hub & C#-Orchestrator (`core/`):** `AgentSuite.ErpAdapter` (`ConnectionFactory` mit `IDataProtector`), `AgentSuite.McpServer` & externe MCP-Registry, `AgentSuite.Orchestrator` (Datenbank 3 `orchestrator.db`, Semantic Kernel + OllamaSharp, Rollen-Whitelisting, deterministischer JSON-Workflow-Runner). | ✅ **Grundgerüst umgesetzt** *(Online-Build offen)* |
-| **Phase 3** | **Autarkes Django-Testwiki (`wiki/`):** Redaktionelles Prozess-Wiki (`WikiArticle`, `ArticleScreenshot`) samt Admin-UI, vorgenerierter Testdatenbank `wiki/data/wiki.db` und schreibgeschützter EF-Core-Leseschnittstelle (`WikiDbContext`) in `AgentSuite.WikiReader`. | ✅ **Umgesetzt** |
-| **Phase 4** | **Runtime-Cybersecurity-Harness (`AgentSuite.Security`):** `IFunctionInvocationFilter` als Türsteher, Human-in-the-Loop-Freigaben, `<untrusted_data>`-Isolierung, SSRF-Validierung (`SsrfGuard`) & Red-Teaming-Evals. | ✅ **Kern-Filter umgesetzt** *(Red-Teaming-Evals offen)* |
+| **Phase 1** | **Mock-ERP (`core/`):** 16 GoBD-konforme Tabellen inklusive EF-Core-Modell, Seeder, SQLite-Testdatenbank `core/data/mock_erp.db`, Mahnstufe 3, Stornobelegen und Indirect-Prompt-Injection-Testnotiz. | ✅ **Umgesetzt** |
+| **Phase 2** | **MCP-Hub, ERP-Adapter & Orchestrator (`core/`):** `ConnectionFactory` (`IDataProtector`), `AgentSuite.McpServer` (Lese-/Schreib-Tools & externe MCP-Registry), `AgentSuite.Orchestrator` (DB 3 `orchestrator.db`, Semantic Kernel + OllamaSharp, deterministischer JSON-Workflow-Runner) sowie A2A-/SSE-Endpunkte. | ✅ **Umgesetzt** *(Online .NET-Build offen)* |
+| **Phase 3** | **Autarkes Django-Testwiki (`wiki/`):** Django-App mit Migration `0001_initial`, Admin-Panel, Headless-JSON-API, 4 Beispiel-PNGs, `wiki/data/wiki.db` und Read-Only `WikiDbContext`. | ✅ **Umgesetzt** |
+| **Phase 4** | **Runtime-Cybersecurity-Harness (`AgentSuite.Security`):** `IFunctionInvocationFilter`, Human-in-the-Loop-Freigaben (`ApprovalPolicyService`), `<untrusted_data>`-Isolierung, `SsrfGuard` & `RedTeamEvalRunner`. | ✅ **Umgesetzt** |
+| **UI** | **Entkoppeltes Frontend (`frontend/`):** Zero-CDN Web-Konsole mit SSE-Chat, A2A-Dispatch, visuellem JSON-Workflow-Builder, Custom-Tool-Builder, Freigabe-Center & Offline-Demo-Modus. | ✅ **Umgesetzt** |
 
 ---
 
 ## Schnellstart & Verifikation
 
-### 1. Mock-ERP, Wiki & Orchestrator SQLite-Datenbanken erzeugen & testen (Zero-Dependency)
+### 1. Alle 3 SQLite-Datenbanken & Beispiel-Screenshots erzeugen und testen (Zero-Dependency)
 ```bash
-# Alle 3 SQLite-Datenbanken idempotent neu erzeugen / prüfen:
 python3 core/scripts/create_mock_erp_db.py
 python3 core/scripts/create_orchestrator_db.py
 python3 wiki/scripts/create_wiki_db.py
+python3 wiki/scripts/generate_sample_screenshots.py
 
-# Schema-, GoBD-Ketten-, Mahnstufen-, Orchestrator- und Wiki-/Prompt-Injection-Testdaten verifizieren:
 python3 -m unittest discover -s core/tests -p "test_*.py" -v
 python3 -m unittest discover -s wiki/tests -p "test_*.py" -v
+python3 -m unittest discover -s frontend/tests -p "test_*.py" -v
 ```
 
-### 2. C# / .NET 10 Solution bauen & testen *(Umgebung mit NuGet-Zugang)*
+### 2. Frontend lokal starten (entkoppelt)
+```bash
+python3 -m http.server 5500 --directory frontend
+```
+
+### 3. C# / .NET 10 Solution bauen & testen *(Umgebung mit NuGet-Zugang)*
 ```bash
 cd core
 dotnet restore
 dotnet build
 dotnet test
+dotnet run --project src/AgentSuite.McpServer
 ```
 
-### 3. Harness- & Security-Scanner ausführen
+### 4. Harness- & Security-Scanner ausführen
 ```bash
 python3 .agents/skills/harness-audit/scripts/check_harness.py
 python3 .agents/skills/security-audit/scripts/check_downloads.py .
@@ -93,4 +104,4 @@ python3 .agents/skills/security-audit/scripts/check_downloads.py .
 
 ## Lizenz & Konventionen
 - **Lizenz:** MIT-Lizenz
-- **Richtlinien:** Alle verbindlichen Architektur-, Whitelist- und Code-Konventionen (`sBuffy` / `iBuffy`, englische Bezeichner, deutsche *Warum*-Kommentare, strikte Bibliotheks-Whitelist ohne Dapper) sind in [`AGENTS.md`](AGENTS.md) definiert.
+- **Richtlinien:** Alle verbindlichen Architektur-, Whitelist- und Code-Konventionen (`sBuffy` / `iBuffy`, englische Bezeichner, deutsche *Warum*-Kommentare, strikte Bibliotheks-Whitelist ohne Dapper sowie kontinuierliche MIT-Lizenzprüfung) sind in [`AGENTS.md`](AGENTS.md) definiert.
