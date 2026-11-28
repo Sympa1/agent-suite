@@ -6,6 +6,17 @@
 
 ---
 
+## [2026-11-28 21:40] – Kontinuierliche Lizenzprüfung neuer Bibliotheken in `AGENTS.md` ergänzt
+- **Durchgeführte Änderungen:**
+  - Abschnitt 3 in `AGENTS.md` um die verbindliche Pflicht zur kontinuierlichen Lizenzprüfung (MIT-Kompatibilität) bei jeder neu vorgeschlagenen oder eingebundenen Bibliothek erweitert.
+- **Architekturentscheidungen (Warum):**
+  - Verhindert Lizenzkonflikte (z. B. durch restriktive Copyleft-Lizenzen wie GPL/AGPL) in einem unter MIT-Lizenz stehenden Repository.
+- **Verifikation:** `check_harness.py & check_downloads.py PASSED`
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe durch den Nutzer `feat/license-check-rule` in `dev` mergen und auf `origin/dev` pushen.
+
+---
+
 ## [2026-11-28 21:30] – Projekt-README für `agent-suite` aktualisiert
 - **Durchgeführte Änderungen:**
   - `README.md` vollständig von den alten `ai_dev_sample`-Platzhaltern bereinigt und auf die tatsächliche `agent-suite`-Monorepo-Struktur (`core/`, `wiki/`, `docs/`, `.agents/skills/`), den aktuellen Stand von Phase 1 (`mock_erp.db` mit Dummy-Daten, `AgentSuite.ErpMock`) sowie die Phasen 2–4 angepasst.

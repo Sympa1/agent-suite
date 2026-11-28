@@ -36,6 +36,7 @@ Diese Anweisungen gelten verbindlich für das gesamte Repository **`agent-suite`
 ## 3. Bibliotheken & Abhängigkeiten (Strikte Whitelist)
 
 Alle nicht explizit aufgelisteten Drittanbieter-Bibliotheken sind **verboten** und erfordern vorab eine technische Begründung und Freigabe. Dapper wird in diesem Projekt **nicht** verwendet (ausschließlich Entity Framework Core).
+- **Kontinuierliche Lizenzprüfung (MIT-Kompatibilität):** Jedes Mal, wenn eine neue Bibliothek vorgeschlagen oder eingebunden wird, muss zwingend vorab ihre Lizenz geprüft und dokumentiert werden (Kompatibilität mit der **MIT-Lizenz** dieses Repositories; Copyleft-Lizenzen wie GPL/AGPL sind unzulässig).
 
 ### A. Standardbibliotheken (Uneingeschränkt erlaubt)
 - **C# / .NET:** Alle Standard-Namespaces (`System.*`, `System.Text.Json`, `System.Net.Http`, `System.Data`, `System.ComponentModel`, `System.ComponentModel.DataAnnotations` etc.).
