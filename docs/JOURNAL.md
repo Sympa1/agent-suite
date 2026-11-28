@@ -6,6 +6,22 @@
 
 ---
 
+## [2026-11-28 22:13] – Datenbank 2: Autarkes Django-Testwiki (`wiki/`) & Read-Only `WikiDbContext` (`AgentSuite.WikiReader`)
+- **Durchgeführte Änderungen:**
+  - Autarkes Django-Testwiki unter `wiki/` angelegt (`manage.py`, `wiki_project/`, `knowledge/models.py` mit `WikiArticle` & `ArticleScreenshot` inkl. `ImageField`, `knowledge/admin.py`, `requirements.txt`), strikt ohne Referenzen auf C# oder das ERP.
+  - Zero-Dependency-SQLite-Generator `wiki/scripts/create_wiki_db.py` und Testsuite `wiki/tests/test_wiki_db.py` erstellt und `wiki/data/wiki.db` mit 6 Prozessanleitungen (GoBD-Storno, Mahnwesen 1–3, Teillieferung, Retoure/Gutschrift, Entwurf sowie 1 Indirect-Prompt-Injection-Testartikel) und 4 Screenshot-Metadaten befüllt.
+  - Schreibgeschützte C#-Leseschnittstelle `core/src/AgentSuite.WikiReader/` (`WikiDbContext` mit `QueryTrackingBehavior.NoTracking` und gesperrtem `SaveChanges`) sowie `core/tests/AgentSuite.WikiReader.Tests/` angelegt und zu `core/AgentSuite.slnx` hinzugefügt.
+  - `.gitignore` um `!wiki/data/wiki.db` ergänzt und `README.md` aktualisiert.
+- **Lizenzprüfung (MIT-Kompatibilität gemäß `AGENTS.md`):**
+  - `django` (`BSD-3-Clause`), `pillow` (`HPND / MIT-CMU`), `pytest` (`MIT`), `pytest-django` (`BSD-3-Clause`), `Microsoft.EntityFrameworkCore.*` (`MIT`), `xunit` (`Apache-2.0`) – sämtliche Abhängigkeiten sind MIT-kompatibel.
+- **Architekturentscheidungen (Warum):**
+  - Strikte Entkopplung der Domänen: Django verwaltet das Wiki redaktionell in `wiki/data/wiki.db`; C# liest ausschließlich über `WikiDbContext` ohne Schreibrechte, und indirekte Prompt-Injections können im Testartikel gezielt gegen die spätere `<untrusted_data>`-Kapselung evaluiert werden.
+- **Verifikation:** `test_mock_erp_db.py PASSED`, `test_wiki_db.py PASSED`, `check_downloads.py PASSED`, `check_harness.py PASSED` (`dotnet test` mangels Offline-NuGet-Cache nicht ausführbar).
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/django-test-wiki` in `dev` mergen und auf `origin/dev` pushen; anschließend Datenbank 3 / Phase 2 (`AgentSuite.ErpAdapter`, `AgentSuite.McpServer`, `AgentSuite.Orchestrator`) umsetzen.
+
+---
+
 ## [2026-11-28 21:40] – Kontinuierliche Lizenzprüfung neuer Bibliotheken in `AGENTS.md` ergänzt
 - **Durchgeführte Änderungen:**
   - Abschnitt 3 in `AGENTS.md` um die verbindliche Pflicht zur kontinuierlichen Lizenzprüfung (MIT-Kompatibilität) bei jeder neu vorgeschlagenen oder eingebundenen Bibliothek erweitert.

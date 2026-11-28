@@ -14,11 +14,23 @@ agent-suite/
 │   ├── scripts/
 │   │   └── create_mock_erp_db.py       # Deterministischer Zero-Dependency-Generator für mock_erp.db
 │   ├── src/
-│   │   └── AgentSuite.ErpMock/         # EF Core 10 Datenmodell (16 GoBD-Tabellen), ErpDbContext & ErpDbSeeder
+│   │   ├── AgentSuite.ErpMock/         # EF Core 10 Datenmodell (16 GoBD-Tabellen), ErpDbContext & ErpDbSeeder
+│   │   └── AgentSuite.WikiReader/      # Schreibgeschützter EF-Core-Lesekontext (WikiDbContext) auf wiki.db
 │   └── tests/
 │       ├── AgentSuite.ErpMock.Tests/   # xUnit-Tests für ErpDbContext & ErpDbSeeder
+│       ├── AgentSuite.WikiReader.Tests/# xUnit-Tests für Read-Only-Erzwingung im WikiDbContext
 │       └── test_mock_erp_db.py         # Python-unittest-Suite für Schema, GoBD-Kette & Idempotenz
-├── wiki/                               # Autarkes Python / Django-Testwiki (Phase 3, ohne C#-/ERP-Abhängigkeit)
+├── wiki/                               # Autarkes Python / Django-Testwiki (ohne C#-/ERP-Abhängigkeit)
+│   ├── data/
+│   │   └── wiki.db                     # Vorgenerierte SQLite-Wiki-Testdatenbank (Prozessanleitungen)
+│   ├── knowledge/                      # Django-App (WikiArticle, ArticleScreenshot, Admin-Panel)
+│   ├── scripts/
+│   │   └── create_wiki_db.py           # Deterministischer Zero-Dependency-Generator für wiki.db
+│   ├── tests/
+│   │   └── test_wiki_db.py             # Python-unittest-Suite für Wiki-Schema & Beispieldaten
+│   ├── wiki_project/                   # Django-Settings, URLs & WSGI
+│   ├── manage.py                       # Django-CLI
+│   └── requirements.txt                # Whitelist-Pakete (django, pillow, pytest, pytest-django)
 ├── docs/                               # Projektdokumentation, Testberichte & Projekt-Journal
 │   ├── JOURNAL.md                      # Chronologisches Entwicklungs- & Entscheidungsprotokoll
 │   └── unit_test_report.md             # Testbericht für die Mock-ERP-Datenbank
@@ -36,20 +48,22 @@ agent-suite/
 | :--- | :--- | :--- |
 | **Phase 1** | **Mock-ERP (`core/`):** 16 GoBD-konforme Tabellen (`Customers`, `CustomerAddresses`, `Products`, `CustomerPriceLists`, `Orders`, `OrderItems`, `DeliveryNotes`, `DeliveryNoteItems`, `Invoices`, `InvoiceItems`, `CancellationInvoices`, `CreditNotes`, `CreditNoteItems`, `CancellationCreditNotes`, `Payments`, `CustomerNotes`) inkl. EF-Core-Modell, Seeder, SQLite-Testdatenbank `core/data/mock_erp.db` und Indirect-Prompt-Injection-Testnotiz. | ✅ **Umgesetzt** |
 | **Phase 2** | **MCP-Hub & C#-Orchestrator (`core/`):** `AgentSuite.ErpAdapter` (`ConnectionFactory` mit `IDataProtector`), `AgentSuite.McpServer` & externe MCP-Clients, `AgentSuite.Orchestrator` (Semantic Kernel + OllamaSharp, Rollen-Whitelisting, deterministischer JSON-Workflow-Runner). | ⏳ **Geplant** |
-| **Phase 3** | **Autarkes Django-Testwiki (`wiki/`):** Redaktionelles Prozess-Wiki (`WikiArticle`, `ArticleScreenshot`) samt Admin-UI und schreibgeschützter EF-Core-Leseschnittstelle (`WikiDbContext`) in C#. | ⏳ **Geplant** |
+| **Phase 3** | **Autarkes Django-Testwiki (`wiki/`):** Redaktionelles Prozess-Wiki (`WikiArticle`, `ArticleScreenshot`) samt Admin-UI, vorgenerierter Testdatenbank `wiki/data/wiki.db` und schreibgeschützter EF-Core-Leseschnittstelle (`WikiDbContext`) in `AgentSuite.WikiReader`. | ✅ **Umgesetzt** |
 | **Phase 4** | **Runtime-Cybersecurity-Harness (`AgentSuite.Security`):** `IFunctionInvocationFilter` als Türsteher, Human-in-the-Loop-Freigaben, `<untrusted_data>`-Isolierung, SSRF-Validierung & Red-Teaming-Evals. | ⏳ **Geplant** |
 
 ---
 
 ## Schnellstart & Verifikation
 
-### 1. Mock-ERP SQLite-Testdatenbank erzeugen & testen (Zero-Dependency)
+### 1. Mock-ERP & Wiki SQLite-Testdatenbanken erzeugen & testen (Zero-Dependency)
 ```bash
-# SQLite-Testdatenbank core/data/mock_erp.db idempotent neu erzeugen / prüfen:
+# SQLite-Testdatenbanken idempotent neu erzeugen / prüfen:
 python3 core/scripts/create_mock_erp_db.py
+python3 wiki/scripts/create_wiki_db.py
 
-# Schema-, GoBD-Ketten-, Mahnstufen- und Prompt-Injection-Testdaten verifizieren:
+# Schema-, GoBD-Ketten-, Mahnstufen- und Wiki-/Prompt-Injection-Testdaten verifizieren:
 python3 -m unittest discover -s core/tests -p "test_*.py" -v
+python3 -m unittest discover -s wiki/tests -p "test_*.py" -v
 ```
 
 ### 2. C# / .NET 10 Solution bauen & testen *(Umgebung mit NuGet-Zugang)*

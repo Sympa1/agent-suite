@@ -1,17 +1,19 @@
-# Unit-Test-Bericht (`agent-suite` – Phase 1: Mock-ERP Datenbank)
+# Unit-Test-Bericht (`agent-suite` – Mock-ERP & Django-Testwiki)
 
 - **Datum:** 2026-11-28
-- **Branch:** `feat/mock-erp-db`
+- **Branch:** `feat/django-test-wiki`
 - **Test-Umgebung:** Python 3 (`sqlite3` 3.53.4) / .NET SDK 10.0.403 (offline ohne NuGet-Cache)
 
-## 1. Ausgeführte Tests (`core/tests/test_mock_erp_db.py`)
+## 1. Mock-ERP Tests (`core/tests/test_mock_erp_db.py`)
 - **Befehl:** `python3 -m unittest discover -s core/tests -p "test_*.py" -v`
-- **Ergebnis:** **PASSED** (`Ran 1 test in ...s`, Exit-Code 0)
-- **Geprüfte Kriterien:**
-  - Schema-Erstellung aller **16 GoBD-Tabellen** in SQLite (`PRAGMA foreign_keys = ON`, `PRAGMA foreign_key_check` = 0 Verstöße).
-  - Idempotentes Seeding (zweimaliger Aufruf von `seed_mock_erp_db` erzeugt identische Datensatzanzahlen).
-  - Realistische KMU-Szenarien: 6 Kunden, 12 Artikel, 6 Aufträge (inkl. `PartiallyDelivered`, `Confirmed`, `Draft`), 4 Lieferscheine, 5 Rechnungen (inkl. überfälliger Rechnung mit `DunningLevel = 3` und Liefersperre bei `KD-10002`), GoBD-Stornorechnung (`ST-RE-2026-001` zu `RE-2026-003`), Teil-Gutschrift (`GS-2026-001`), Stornogutschrift (`ST-GS-2026-001` zu `GS-2026-002`), 4 Zahlungen sowie 5 CRM-Notizen (inkl. Indirect-Prompt-Injection-Testnotiz bei `KD-10005`).
+- **Ergebnis:** **PASSED** (`Ran 1 test`, Exit-Code 0)
+- **Geprüfte Kriterien:** 16 GoBD-Tabellen, Idempotenz, `PRAGMA foreign_key_check`, Mahnstufe 3 (`KD-10002`), Stornorechnung (`ST-RE-2026-001`), Stornogutschrift (`ST-GS-2026-001`), Indirect-Prompt-Injection-Testnotiz (`KD-10005`).
 
-## 2. Hinweis zur C#-/.NET-Solution (`core/AgentSuite.slnx`)
-- Die EF-Core-Entitäten, `ErpDbContext`, `ErpDbSeeder` (`core/src/AgentSuite.ErpMock/`) und die xUnit-Testsuite (`core/tests/AgentSuite.ErpMock.Tests/`) wurden angelegt.
-- `dotnet restore` / `dotnet test` konnte in dieser Offline-Container-Umgebung **nicht** ausgeführt werden, da keine NuGet-Pakete (`Microsoft.EntityFrameworkCore.*`, `xunit`) lokal zwischengespeichert sind und `api.nuget.org` nicht erreichbar ist.
+## 2. Django-Testwiki Tests (`wiki/tests/test_wiki_db.py`)
+- **Befehl:** `python3 -m unittest discover -s wiki/tests -p "test_*.py" -v`
+- **Ergebnis:** **PASSED** (`Ran 1 test`, Exit-Code 0)
+- **Geprüfte Kriterien:** Schema (`knowledge_wikiarticle`, `knowledge_articlescreenshot`), Idempotenz, `PRAGMA foreign_key_check`, 6 Artikel (5 veröffentlicht, 1 Entwurf), 4 Screenshot-Datensätze, Indirect-Prompt-Injection-Testartikel.
+
+## 3. Hinweis zur C#-/.NET-Solution (`core/AgentSuite.slnx`)
+- `AgentSuite.ErpMock`, `AgentSuite.WikiReader` sowie deren xUnit-Testprojekte sind in `core/AgentSuite.slnx` eingebunden.
+- `dotnet restore` / `dotnet test` konnte in dieser Offline-Container-Umgebung mangels NuGet-Cache und Internetzugang zu `api.nuget.org` nicht ausgeführt werden.
