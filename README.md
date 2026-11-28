@@ -55,9 +55,9 @@ agent-suite/
 | Phase | Umfang | Status |
 | :--- | :--- | :--- |
 | **Phase 1** | **Mock-ERP (`core/`):** 16 GoBD-konforme Tabellen (`Customers`, `CustomerAddresses`, `Products`, `CustomerPriceLists`, `Orders`, `OrderItems`, `DeliveryNotes`, `DeliveryNoteItems`, `Invoices`, `InvoiceItems`, `CancellationInvoices`, `CreditNotes`, `CreditNoteItems`, `CancellationCreditNotes`, `Payments`, `CustomerNotes`) inkl. EF-Core-Modell, Seeder, SQLite-Testdatenbank `core/data/mock_erp.db` und Indirect-Prompt-Injection-Testnotiz. | ✅ **Umgesetzt** |
-| **Phase 2** | **MCP-Hub & C#-Orchestrator (`core/`):** `AgentSuite.ErpAdapter` (`ConnectionFactory` mit `IDataProtector`), `AgentSuite.McpServer` & externe MCP-Clients, `AgentSuite.Orchestrator` (Semantic Kernel + OllamaSharp, Rollen-Whitelisting, deterministischer JSON-Workflow-Runner). | ⏳ **Geplant** |
+| **Phase 2** | **MCP-Hub & C#-Orchestrator (`core/`):** `AgentSuite.ErpAdapter` (`ConnectionFactory` mit `IDataProtector`), `AgentSuite.McpServer` & externe MCP-Registry, `AgentSuite.Orchestrator` (Datenbank 3 `orchestrator.db`, Semantic Kernel + OllamaSharp, Rollen-Whitelisting, deterministischer JSON-Workflow-Runner). | ✅ **Grundgerüst umgesetzt** *(Online-Build offen)* |
 | **Phase 3** | **Autarkes Django-Testwiki (`wiki/`):** Redaktionelles Prozess-Wiki (`WikiArticle`, `ArticleScreenshot`) samt Admin-UI, vorgenerierter Testdatenbank `wiki/data/wiki.db` und schreibgeschützter EF-Core-Leseschnittstelle (`WikiDbContext`) in `AgentSuite.WikiReader`. | ✅ **Umgesetzt** |
-| **Phase 4** | **Runtime-Cybersecurity-Harness (`AgentSuite.Security`):** `IFunctionInvocationFilter` als Türsteher, Human-in-the-Loop-Freigaben, `<untrusted_data>`-Isolierung, SSRF-Validierung & Red-Teaming-Evals. | ⏳ **Geplant** |
+| **Phase 4** | **Runtime-Cybersecurity-Harness (`AgentSuite.Security`):** `IFunctionInvocationFilter` als Türsteher, Human-in-the-Loop-Freigaben, `<untrusted_data>`-Isolierung, SSRF-Validierung (`SsrfGuard`) & Red-Teaming-Evals. | ✅ **Kern-Filter umgesetzt** *(Red-Teaming-Evals offen)* |
 
 ---
 
