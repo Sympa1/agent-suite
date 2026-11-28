@@ -1,41 +1,84 @@
 # ==============================================================================
-# Visual Studio Code
+# 1. Secrets, lokale Konfigurationen & Credentials (KRITISCH!)
 # ==============================================================================
-# Editor-Konfigurationen und temporäre Arbeitsbereich-Zustände ignorieren
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secret*
+*credentials*.json
+
+# ==============================================================================
+# 2. C# / .NET Build- & IDE-Artefakte (core/)
+# ==============================================================================
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+.vs/
+*.user
+*.userosscache
+*.suo
+*.userprefs
+*.nupkg
+*.snupkg
+TestResults/
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# ==============================================================================
+# 3. Python, Django & Caches (wiki/)
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+staticfiles/
+media/
+
+# ==============================================================================
+# 4. Allgemeine Build-Artefakte & Node
+# ==============================================================================
+build/
+dist/
+target/
+out/
+node_modules/
+
+# ==============================================================================
+# 5. IDEs & Betriebssystem-Hilfsdateien
+# ==============================================================================
 .vscode/
 *.code-workspace
 .history/
-
-# ==============================================================================
-# JetBrains IDEs (z. B. PyCharm, IntelliJ IDEA, WebStorm)
-# ==============================================================================
-# Projektmetadaten, Workspace-Zustände und Moduldateien ignorieren
 .idea/
 *.iml
 *.iws
 *.ipr
-out/
-
-# ==============================================================================
-# Python & Caches (Best Practice zur Vermeidung von Artefakten)
-# ==============================================================================
-# Bytecode und Python-Laufzeit-Caches
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Test- und Linting-Caches
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-
-# Lokale virtuelle Umgebungen
-.venv/
-venv/
-env/
-
-# ==============================================================================
-# Betriebssystem-spezifische Hilfsdateien
-# ==============================================================================
 .DS_Store
 Thumbs.db
+
+# ==============================================================================
+# 6. Lokale Datenbanken, KI-Modelle & Temp-Artefakte
+# ==============================================================================
+*.db
+*.sqlite3
+*.sqlite3-journal
+*.db-shm
+*.db-wal
+*.db.backup
+models/
+*.gguf
+*.pt
+*.onnx
+*.wav
+tmp/
