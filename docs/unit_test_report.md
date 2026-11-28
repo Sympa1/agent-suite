@@ -1,21 +1,20 @@
-# Unit-Test-Bericht (`agent-suite` – Gesamtprojekt)
+# Unit- & Core-Testbericht: `agent-suite`
 
-- **Datum:** 2026-11-28
-- **Branch:** `feat/phase2-core-orchestrator`
-- **Test-Umgebung:** Python 3 (`sqlite3` 3.53.4) / .NET SDK 10.0.403 (offline ohne NuGet-Cache)
+- **Datum & Uhrzeit:** 2026-11-28 23:45:57 UTC
+- **Plattform:** Linux (Python 3 Stdlib `unittest` / .NET SDK 10.0.403 offline)
+- **Geprüfte Komponenten:** `core/tests` (`ErpMock`, `Orchestrator`), `wiki/tests` (`WikiDB`, `SamplePNGs`), `frontend/tests` (`FrontendStructure`, `FrontendUiUx`)
+- **Gesamtergebnis:** `PASSED (Python/SQLite/Frontend) | C#-xUnit-Lauf offline ausstehend`
 
-## 1. Python-Testsuiten (`core/tests/`, `wiki/tests/`, `frontend/tests/`)
-- **Befehle:**
-  - `python3 -m unittest discover -s core/tests -p "test_*.py" -v`
-  - `python3 -m unittest discover -s wiki/tests -p "test_*.py" -v`
-  - `python3 -m unittest discover -s frontend/tests -p "test_*.py" -v`
-- **Ergebnis:** **PASSED** (`core/tests`: 2 Tests, `wiki/tests`: 1 Test, `frontend/tests`: 1 Test – alle Exit-Code 0)
-- **Geprüfte Bereiche:**
-  1. `core/data/mock_erp.db`: 16 GoBD-Tabellen, Idempotenz, `PRAGMA foreign_key_check`, Mahnstufe 3 (`KD-10002`), Stornorechnung (`ST-RE-2026-001`), Stornogutschrift (`ST-GS-2026-001`), Prompt-Injection-Notiz (`KD-10005`).
-  2. `core/data/orchestrator.db`: 6 Tabellen, Idempotenz, Personas *Fibi* & *Klaus Werner*, Workflow & Custom Tool.
-  3. `wiki/data/wiki.db` & PNGs: Schema, Idempotenz, `PRAGMA foreign_key_check`, 6 Artikel, 4 valide PNG-Screenshots, Prompt-Injection-Testartikel.
-  4. `frontend/`: Zero-CDN, kein `eval()`, kein `innerHTML`, korrekte A2A-/SSE-/Workflow-Endpunkte.
+## 1. Ausgeführte Test-Suiten & Latenzen
 
-## 2. Hinweis zur C#-/.NET-Solution (`core/AgentSuite.slnx`) & Django-Serverlauf
-- Alle 6 C#-Produktivprojekte (`ErpMock`, `ErpAdapter`, `WikiReader`, `Security`, `Orchestrator`, `McpServer`) sowie 3 xUnit-Testprojekte sind in `core/AgentSuite.slnx` eingebunden.
-- `dotnet restore` / `dotnet test` und `pytest` (Django) konnten in dieser Offline-Container-Umgebung mangels vorinstallierter/gecachter NuGet- bzw. PyPI-Pakete nicht ausgeführt werden.
+| Schritt / Suite | Geprüfte Komponente | Status | Dauer (ms) |
+| :--- | :--- | :--- | :--- |
+| 1. Mock-ERP & Orchestrator DB (`core/tests`) | `create_mock_erp_db`, `create_orchestrator_db` (2 Tests) | `OK` | `9` |
+| 2. Django-Testwiki & PNGs (`wiki/tests`) | `create_wiki_db`, `generate_sample_screenshots` (1 Test) | `OK` | `5` |
+| 3. Frontend-Hygiene & UX-Guards (`frontend/tests`) | `FrontendStructureTests`, `FrontendUiUxTests` (2 Tests) | `OK` | `1` |
+| 4. C# xUnit-Suiten (`AgentSuite.*.Tests`) | `ErpMock.Tests`, `WikiReader.Tests`, `Phase2.Tests` | `NICHT AUSGEFÜHRT (Offline)` | `-` |
+
+## 2. Abdeckung & Fazit
+- **Konventionsprüfung (`sBuffy` / `iBuffy`):** In den Python-Skripten und -Tests sowie in den C#-Klassen durchgängig eingehalten.
+- **Fail-Fast-Status:** Alle ausführbaren Python-Unit-Tests liefen mit Exit-Code 0 durch; das nachfolgende Security-Audit wurde regulär fortgesetzt.
+- **Fazit & Hinweis:** Die 3 SQLite-Datenbanken (`mock_erp.db`, `wiki.db`, `orchestrator.db`), die 4 Beispiel-PNGs sowie die Zero-CDN-/DOM-Sicherheitsprüfungen des Frontends sind grün (`5/5` Python-Unit-Tests). Für die C#-xUnit-Tests und `pytest` (Django) ist in einer Umgebung mit NuGet-/PyPI-Zugang noch `dotnet restore && dotnet test` bzw. `pytest` auszuführen.

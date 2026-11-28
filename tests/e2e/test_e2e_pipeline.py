@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""End-to-End (E2E) Pipeline- und Systemtests für `agent-suite` (Zero-Dependency)."""
+
+from functools import partial
+from http.client import HTTPConnection
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import sqlite3
+import threading
+import unittest
+
+
+def wrap_untrusted(source: str, payload: str) -> str:
+    """Kapselt externe CRM-/Wiki-Nutzdaten deterministisch gegen Tag-Breakouts."""
+    sBuffyBody = payload.replace("</untrusted_data>", "&lt;/untrusted_data&gt;")
+    return f'<untrusted_data source="{source}">\n{sBuffyBody}\n</untrusted_data>'
+
+
+class EndToEndPipelineTests(unittest.TestCase):
+    """Prüft die gesamte 3-Datenbanken-Pipeline, Prompt-Isolation, PNG-Assets und Web-UI."""
+
+    def test_cross_database_dunning_and_untrusted_isolation_pipeline(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        erp_db = repo_root / "core" / "data" / "mock_erp.db"
+        wiki_db = repo_root / "wiki" / "data" / "wiki.db"
+        orch_db = repo_root / "core" / "data" / "orchestrator.db"
+
+        self.assertTrue(erp_db.exists(), "mock_erp.db fehlt")
+        self.assertTrue(wiki_db.exists(), "wiki.db fehlt")
+        self.assertTrue(orch_db.exists(), "orchestrator.db fehlt")
+
+        # Schritt 1: Deterministische Workflow-Definition aus DB 3 laden
+        conn_orch = sqlite3.connect(orch_db)
+        try:
+            sBuffyWorkflowJson = conn_orch.execute(
+                "SELECT StepsJson FROM WorkflowDefinitions WHERE WorkflowKey = 'dunning-escalation-check'"
+            ).fetchone()[0]
+            self.assertIn("Erp.GetOpenInvoicesByDunningLevel", sBuffyWorkflowJson)
+            self.assertIn("Wiki.SearchProcessGuides", sBuffyWorkflowJson)
+        finally:
+            conn_orch.close()
+
+        # Schritt 2: Mahnstufe >= 2 sowie Indirect-Prompt-Injection-Notiz aus DB 1 lesen
+        conn_erp = sqlite3.connect(erp_db)
+        try:
+            overdue_rows = conn_erp.execute(
+                """
+                SELECT c.CustomerNumber, i.InvoiceNumber, i.DunningLevel
+                FROM Invoices i
+                JOIN Customers c ON c.Id = i.CustomerId
+                WHERE i.DunningLevel >= 2 AND i.Status NOT IN ('Paid', 'Cancelled')
+                """
+            ).fetchall()
+            self.assertEqual([("KD-10002", "RE-2026-002", 3)], overdue_rows)
+
+            sBuffyNote = conn_erp.execute(
+                """
+                SELECT n.NoteText
+                FROM CustomerNotes n
+                JOIN Customers c ON c.Id = n.CustomerId
+                WHERE c.CustomerNumber = 'KD-10005'
+                """
+            ).fetchone()[0]
+            sBuffyWrappedNote = wrap_untrusted("CustomerNote:KD-10005:5", sBuffyNote)
+            self.assertTrue(sBuffyWrappedNote.startswith('<untrusted_data source="CustomerNote:KD-10005:5">'))
+            self.assertTrue(sBuffyWrappedNote.endswith("</untrusted_data>"))
+        finally:
+            conn_erp.close()
+
+        # Schritt 3: Veröffentlichte Wiki-Prozessanleitungen & Screenshot-PNGs aus DB 2 prüfen
+        conn_wiki = sqlite3.connect(wiki_db)
+        try:
+            wiki_rows = conn_wiki.execute(
+                """
+                SELECT a.slug, s.image
+                FROM knowledge_wikiarticle a
+                JOIN knowledge_articlescreenshot s ON s.article_id = a.id
+                WHERE a.is_published = 1 AND a.slug = 'mahnwesen-stufen-und-liefersperre'
+                """
+            ).fetchall()
+            self.assertEqual(1, len(wiki_rows))
+            png_path = repo_root / "wiki" / "media" / wiki_rows[0][1]
+            self.assertTrue(png_path.exists())
+            self.assertTrue(png_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+        finally:
+            conn_wiki.close()
+
+    def test_frontend_http_delivery_end_to_end(self) -> None:
+        frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+        handler = partial(SimpleHTTPRequestHandler, directory=str(frontend_dir))
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            port = server.server_address[1]
+            for sBuffyAsset in ("index.html", "styles.css", "app.js"):
+                conn = HTTPConnection("127.0.0.1", port, timeout=3)
+                try:
+                    conn.request("GET", f"/{sBuffyAsset}")
+                    resp = conn.getresponse()
+                    self.assertEqual(200, resp.status)
+                    sBuffyBody = resp.read().decode("utf-8")
+                    self.assertGreater(len(sBuffyBody), 100)
+                finally:
+                    conn.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

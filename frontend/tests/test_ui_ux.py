@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""UX-, State- und Interaktions-Tests für das entkoppelte Frontend (`frontend/`)."""
+
+from pathlib import Path
+import re
+import unittest
+
+
+class FrontendUiUxTests(unittest.TestCase):
+    """Prüft UI-Komponenten, Doppelklick-Schutz, Fehlermeldungen und alle 5 UI-Tabs."""
+
+    def test_ui_tabs_accessibility_and_ux_guards(self) -> None:
+        frontend_dir = Path(__file__).resolve().parents[1]
+        index_html = (frontend_dir / "index.html").read_text(encoding="utf-8")
+        app_js = (frontend_dir / "app.js").read_text(encoding="utf-8")
+
+        # Alle 5 Haupt-Tabs vorhanden
+        for sBuffyTab in ("chat", "workflows", "tools", "security", "erp"):
+            self.assertIn(f'data-tab="{sBuffyTab}"', index_html)
+            self.assertIn(f'id="tab-{sBuffyTab}"', index_html)
+
+        # UX-Prüfpunkte: Doppelklick-Sperre, Try/Catch-Fehlerbehandlung und Statusrückmeldung
+        self.assertIn("withBusyButton", app_js)
+        self.assertIn("btn.disabled = true", app_js)
+        self.assertIn("Wird verarbeitet...", app_js)
+        self.assertIn('id="customToolStatus"', index_html)
+        self.assertIn("Hinweis:", app_js)
+
+        iBuffyTryCount = len(re.findall(r"\btry\s*\{", app_js))
+        self.assertGreaterEqual(iBuffyTryCount, 7)
+
+
+if __name__ == "__main__":
+    unittest.main()

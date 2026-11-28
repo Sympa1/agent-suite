@@ -1,10 +1,12 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AgentSuite.ErpAdapter;
 using AgentSuite.McpServer.Tools;
 using AgentSuite.Orchestrator.Data;
 using AgentSuite.Orchestrator.Entities;
 using AgentSuite.Orchestrator.Workflows;
-using AgentSuite.Security;
 using AgentSuite.Security.Policies;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,11 +23,16 @@ public sealed record A2ATaskRequestDto(string Id, string PersonaCode, string Inp
 /// Stellt A2A-Schnittstellen, SSE-Streaming sowie REST-Endpunkte für das entkoppelte
 /// Frontend (Workflow-Builder, Custom-Tool-Builder, Freigabe-Center, Audit-Logs) bereit.
 /// </summary>
-public static class AgentSuiteApiEndpoints
+public static partial class AgentSuiteApiEndpoints
 {
+    private const int MaxChatMessageLength = 4000;
+    private const int MaxJsonPayloadLength = 32768;
+
+    [GeneratedRegex(@"KD-\d{5}", RegexOptions.IgnoreCase)]
+    private static partial Regex CustomerCodeRegex();
+
     public static IEndpointRouteBuilder MapAgentSuiteEndpoints(this IEndpointRouteBuilder app)
     {
-        // A2A Agent Card nach Standardpfad
         app.MapGet("/.well-known/agent.json", async (OrchestratorDbContext orchDb, CancellationToken ct) =>
         {
             var personas = await orchDb.AgentPersonas
@@ -44,7 +51,6 @@ public static class AgentSuiteApiEndpoints
             });
         });
 
-        // A2A Task-Endpunkt
         app.MapPost("/a2a", async (
             A2ATaskRequestDto request,
             OrchestratorDbContext orchDb,
@@ -52,6 +58,11 @@ public static class AgentSuiteApiEndpoints
             WikiMcpTools wikiTools,
             CancellationToken ct) =>
         {
+            if (string.IsNullOrWhiteSpace(request.Input) || request.Input.Length > MaxChatMessageLength)
+            {
+                return Results.BadRequest(new { error = $"Eingabe muss zwischen 1 und {MaxChatMessageLength} Zeichen liegen." });
+            }
+
             var persona = await orchDb.AgentPersonas
                 .AsNoTracking()
                 .SingleOrDefaultAsync(p => p.Code == request.PersonaCode && p.IsActive, ct);
@@ -79,7 +90,6 @@ public static class AgentSuiteApiEndpoints
             });
         });
 
-        // Server-Sent Events (SSE) Streaming-Endpunkt für das Frontend
         app.MapPost("/api/chat/stream", async (
             HttpContext httpContext,
             ChatRequestDto request,
@@ -90,6 +100,12 @@ public static class AgentSuiteApiEndpoints
         {
             httpContext.Response.Headers.ContentType = "text/event-stream; charset=utf-8";
             httpContext.Response.Headers.CacheControl = "no-cache";
+
+            if (string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > MaxChatMessageLength)
+            {
+                await WriteSseEventAsync(httpContext.Response, "error", JsonSerializer.Serialize(new { error = $"Nachricht muss zwischen 1 und {MaxChatMessageLength} Zeichen liegen." }), ct);
+                return;
+            }
 
             var persona = await orchDb.AgentPersonas
                 .AsNoTracking()
@@ -103,7 +119,6 @@ public static class AgentSuiteApiEndpoints
             await WriteSseEventAsync(httpContext.Response, "meta", JsonSerializer.Serialize(new { persona = persona.DisplayName, model = persona.ModelName }), ct);
             string sBuffyAnswer = await BuildSafeAgentResponseAsync(persona, request.Message, erpTools, wikiTools, ct);
 
-            // Deterministisches Chunk-Streaming per SSE für UI-Reaktivität
             string[] chunks = sBuffyAnswer.Split('\n', StringSplitOptions.None);
             foreach (string sBuffyLine in chunks)
             {
@@ -121,6 +136,11 @@ public static class AgentSuiteApiEndpoints
 
         app.MapPost("/api/workflows", async (CreateWorkflowDto dto, OrchestratorDbContext orchDb, CancellationToken ct) =>
         {
+            if (string.IsNullOrWhiteSpace(dto.WorkflowKey) || string.IsNullOrWhiteSpace(dto.StepsJson) || dto.StepsJson.Length > MaxJsonPayloadLength)
+            {
+                return Results.BadRequest(new { error = "Ungültige Workflow-Definition oder Payload-Limit überschritten." });
+            }
+
             var workflow = new WorkflowDefinition
             {
                 WorkflowKey = dto.WorkflowKey.Trim(),
@@ -165,6 +185,11 @@ public static class AgentSuiteApiEndpoints
 
         app.MapPost("/api/custom-tools", async (CreateCustomToolDto dto, OrchestratorDbContext orchDb, CancellationToken ct) =>
         {
+            if (string.IsNullOrWhiteSpace(dto.ToolName) || string.IsNullOrWhiteSpace(dto.ConfigJson) || dto.ConfigJson.Length > MaxJsonPayloadLength)
+            {
+                return Results.BadRequest(new { error = "Ungültige Custom-Tool-Definition." });
+            }
+
             var customTool = new CustomToolDefinition
             {
                 ToolName = dto.ToolName.Trim(),
@@ -183,12 +208,21 @@ public static class AgentSuiteApiEndpoints
             Results.Ok(approvals.GetAll()));
 
         app.MapPost("/api/approvals/{approvalId}/decision", async (
+            HttpContext httpContext,
             string approvalId,
             ApprovalDecisionDto dto,
             ApprovalPolicyService approvals,
             OrchestratorDbContext orchDb,
+            IConfiguration configuration,
+            IHostEnvironment environment,
             CancellationToken ct) =>
         {
+            // Operator-Schutz: Wenn konfiguriert oder außerhalb von Development, ist ein gültiger Operator-Key Pflicht.
+            if (!IsAuthorizedOperator(httpContext, configuration, environment))
+            {
+                return Results.Unauthorized();
+            }
+
             if (!approvals.TryResolve(approvalId, dto.Approve, dto.ResolvedBy, out var updated) || updated is null)
             {
                 return Results.NotFound(new { error = "Offene Freigabeanfrage nicht gefunden." });
@@ -210,7 +244,6 @@ public static class AgentSuiteApiEndpoints
 
         app.MapGet("/api/erp-profiles", async (OrchestratorDbContext orchDb, CancellationToken ct) =>
         {
-            // Niemals verschlüsselte oder entschlüsselte ConnectionStrings nach außen geben.
             var profiles = await orchDb.ErpConnectionProfiles
                 .AsNoTracking()
                 .Select(p => new { p.Id, p.ProfileName, p.ProviderType, p.IsDefault, p.CreatedAt })
@@ -219,11 +252,19 @@ public static class AgentSuiteApiEndpoints
         });
 
         app.MapPost("/api/erp-profiles", async (
+            HttpContext httpContext,
             CreateErpProfileDto dto,
             ConnectionFactory factory,
             OrchestratorDbContext orchDb,
+            IConfiguration configuration,
+            IHostEnvironment environment,
             CancellationToken ct) =>
         {
+            if (!IsAuthorizedOperator(httpContext, configuration, environment))
+            {
+                return Results.Unauthorized();
+            }
+
             var parameters = new ErpConnectionParameters(
                 dto.Provider,
                 dto.HostOrFilePath,
@@ -258,6 +299,24 @@ public static class AgentSuiteApiEndpoints
         return app;
     }
 
+    private static bool IsAuthorizedOperator(HttpContext httpContext, IConfiguration configuration, IHostEnvironment environment)
+    {
+        string? sBuffyConfiguredKey = configuration["AgentSuite:OperatorApiKey"];
+        if (string.IsNullOrWhiteSpace(sBuffyConfiguredKey))
+        {
+            return environment.IsDevelopment();
+        }
+
+        if (!httpContext.Request.Headers.TryGetValue("X-AgentSuite-Operator-Key", out var headerValues))
+        {
+            return false;
+        }
+
+        byte[] expectedBytes = Encoding.UTF8.GetBytes(sBuffyConfiguredKey);
+        byte[] actualBytes = Encoding.UTF8.GetBytes(headerValues.ToString());
+        return CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
+    }
+
     private static async Task<string> BuildSafeAgentResponseAsync(
         AgentPersona persona,
         string userMessage,
@@ -266,10 +325,10 @@ public static class AgentSuiteApiEndpoints
         CancellationToken ct)
     {
         string sBuffyInput = (userMessage ?? string.Empty).Trim();
-        if (sBuffyInput.Contains("KD-", StringComparison.OrdinalIgnoreCase))
+        Match customerMatch = CustomerCodeRegex().Match(sBuffyInput);
+        if (customerMatch.Success)
         {
-            int iBuffyIdx = sBuffyInput.IndexOf("KD-", StringComparison.OrdinalIgnoreCase);
-            string sBuffyCode = sBuffyInput.Substring(iBuffyIdx, Math.Min(8, sBuffyInput.Length - iBuffyIdx)).ToUpperInvariant();
+            string sBuffyCode = customerMatch.Value.ToUpperInvariant();
             string sBuffySummary = await erpTools.GetCustomerSummaryAsync(sBuffyCode, ct);
             return $"[{persona.DisplayName}] ERP-Abfrage für {sBuffyCode} (CRM-Notizen untrusted-gekapselt):\n{sBuffySummary}";
         }

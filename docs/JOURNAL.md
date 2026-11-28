@@ -6,6 +6,20 @@
 
 ---
 
+## [2026-11-28 23:47] – Vollständiges QA-Gate, Security-Audit, Doku & Kritische UX-Abnahme
+- **Durchgeführte Änderungen:**
+  - Security-Härtung: `SsrfGuard.ValidateExternalEndpointWithDnsAsync` (DNS-Rebinding-Schutz) sowie Payload-Limits (`MaxChatMessageLength`, `MaxJsonPayloadLength`) und `X-AgentSuite-Operator-Key`-Prüfung (`CryptographicOperations.FixedTimeEquals`) in `AgentSuiteApiEndpoints.cs` ergänzt.
+  - UX-Härtung im Frontend: Doppelklick-Sperre (`withBusyButton`), durchgehende `try/catch`-Fehlerbehandlung für `fetch`-Aufrufe und deutsche Status-/Validierungsrückmeldungen (`customToolStatus`) in `frontend/app.js` / `index.html` eingebaut.
+  - End-to-End-Testsuite `tests/e2e/test_e2e_pipeline.py` und UI-/UX-Tests `frontend/tests/test_ui_ux.py` erstellt.
+  - Vollständige Berichte und Dokumentationen erzeugt: `docs/unit_test_report.md`, `docs/e2e_test_report.md`, `docs/security_audit_report.md`, `docs/harness_audit_report.md`, `docs/ui_test_report.md`, `docs/TECHNICAL_DOCS.md`, `docs/USER_GUIDE.md` und `docs/user_guide.html`.
+- **Architekturentscheidungen (Warum):**
+  - Vollständige Abdeckung aller 5-Agenten-QA-Gates (Unit, E2E, SAST/Prompt-Security/Harness, Tech-/User-Docs mit Mermaid/Inline-SVG und kritische Endnutzer-UX-Prüfung) bei strikter Einhaltung der Public-Repo-Datenschutzregel (keine absoluten Systempfade).
+- **Verifikation:** `core/tests` (2), `wiki/tests` (1), `frontend/tests` (2), `tests/e2e` (2), `check_downloads.py` und `check_harness.py` alle **PASSED**.
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/qa-docs-and-audit` in `dev` mergen und auf `origin/dev` pushen; Online-`dotnet test` / `pip-audit` sowie echte Browser-Screenshots (Playwright) in einer Online-/Desktop-Umgebung nachholen.
+
+---
+
 ## [2026-11-28 23:28] – Gesamtprojekt vervollständigt (Phase 2/3/4-Erweiterung & entkoppeltes `frontend/`)
 - **Durchgeführte Änderungen:**
   - `AgentSuite.Security`: `ApprovalPolicyService` (Human-in-the-Loop-Freigabe-Queue) und `RedTeamEvalRunner` (`RT-01` bis `RT-03`) ergänzt.

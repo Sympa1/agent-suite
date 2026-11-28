@@ -47,6 +47,15 @@ agent-suite/
 │   ├── app.js                          # SSE-/A2A-/REST-Client ohne eval/innerHTML
 │   └── tests/test_frontend_structure.py# Zero-CDN- und DOM-Sicherheits-Tests
 ├── docs/                               # Projektdokumentation, Testberichte & Projekt-Journal
+│   ├── TECHNICAL_DOCS.md               # Technische Architektur-Doku & Mermaid-UML-Diagramme
+│   ├── USER_GUIDE.md                   # Endbenutzer-Handbuch (Markdown + Mermaid)
+│   ├── user_guide.html                 # Autarkes Zero-CDN Endbenutzer-Handbuch (Inline-SVG)
+│   ├── JOURNAL.md                      # Chronologisches Entwicklungs- & Entscheidungsprotokoll
+│   ├── unit_test_report.md             # Unit-Testbericht
+│   ├── e2e_test_report.md              # End-to-End-Systemtestbericht
+│   ├── security_audit_report.md        # SAST-, Dependency-, Supply-Chain- & Prompt-Security-Audit
+│   ├── harness_audit_report.md         # AI Agent Harness Audit-Bericht (Stufe 1 & 2)
+│   └── ui_test_report.md               # UI- & Kritische UX-Begutachtung
 ├── .agents/skills/                     # 15 Antigravity-Skills inkl. check_harness.py & check_downloads.py
 ├── AGENTS.md                           # Verbindlicher Projekt-Harness, Tech-Stack-Whitelist & Konventionen
 └── .gitignore                          # Git-Regeln

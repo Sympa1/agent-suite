@@ -49,13 +49,32 @@ function setConnectionStatus(isOnline) {
   }
 }
 
-async function checkBackendHealth() {
-  try {
-    const response = await fetch(`${getApiBase()}/health`, { method: "GET" });
-    setConnectionStatus(response.ok);
-  } catch {
-    setConnectionStatus(false);
+async function withBusyButton(buttonId, actionFn) {
+  const btn = document.getElementById(buttonId);
+  const sBuffyOriginalText = btn ? btn.textContent : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Wird verarbeitet...";
   }
+  try {
+    await actionFn();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = sBuffyOriginalText;
+    }
+  }
+}
+
+async function checkBackendHealth() {
+  await withBusyButton("checkHealthBtn", async () => {
+    try {
+      const response = await fetch(`${getApiBase()}/health`, { method: "GET" });
+      setConnectionStatus(response.ok);
+    } catch {
+      setConnectionStatus(false);
+    }
+  });
 }
 
 function initTabs() {
@@ -75,77 +94,85 @@ function initTabs() {
 }
 
 async function sendChatSse() {
-  const personaCode = document.getElementById("personaSelect").value;
-  const message = document.getElementById("chatPromptInput").value.trim();
-  const output = document.getElementById("chatOutput");
-  if (!message) {
-    output.textContent = "Bitte eine Nachricht eingeben.";
-    return;
-  }
-
-  output.textContent = "";
-  if (!state.online) {
-    output.textContent = buildOfflineDemoResponse(personaCode, message);
-    return;
-  }
-
-  try {
-    const response = await fetch(`${getApiBase()}/api/chat/stream`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ personaCode, message })
-    });
-    if (!response.body) {
-      output.textContent = "Keine SSE-Antwort erhalten.";
+  await withBusyButton("sendChatBtn", async () => {
+    const personaCode = document.getElementById("personaSelect").value;
+    const message = document.getElementById("chatPromptInput").value.trim();
+    const output = document.getElementById("chatOutput");
+    if (!message) {
+      output.textContent = "Hinweis: Bitte geben Sie zuerst eine Nachricht ein.";
       return;
     }
 
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-    let sBuffyStream = "";
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) {
-        break;
-      }
-      sBuffyStream += decoder.decode(value, { stream: true });
-      output.textContent = sBuffyStream;
+    output.textContent = "Verarbeitung läuft...";
+    if (!state.online) {
+      output.textContent = buildOfflineDemoResponse(personaCode, message);
+      return;
     }
-  } catch (err) {
-    output.textContent = `Fehler beim SSE-Streaming: ${err.message}`;
-  }
+
+    try {
+      const response = await fetch(`${getApiBase()}/api/chat/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ personaCode, message })
+      });
+      if (!response.ok || !response.body) {
+        output.textContent = `Fehler: Server antwortete mit HTTP ${response.status}.`;
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let sBuffyStream = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) {
+          break;
+        }
+        sBuffyStream += decoder.decode(value, { stream: true });
+        output.textContent = sBuffyStream;
+      }
+    } catch (err) {
+      output.textContent = `Verbindungsfehler beim SSE-Streaming: ${err.message}`;
+    }
+  });
 }
 
 async function sendA2ATask() {
-  const personaCode = document.getElementById("personaSelect").value;
-  const input = document.getElementById("chatPromptInput").value.trim();
-  const output = document.getElementById("chatOutput");
-  if (!input) {
-    output.textContent = "Bitte einen A2A-Auftrag eingeben.";
-    return;
-  }
+  await withBusyButton("sendA2ABtn", async () => {
+    const personaCode = document.getElementById("personaSelect").value;
+    const input = document.getElementById("chatPromptInput").value.trim();
+    const output = document.getElementById("chatOutput");
+    if (!input) {
+      output.textContent = "Hinweis: Bitte geben Sie zuerst einen A2A-Auftrag ein.";
+      return;
+    }
 
-  if (!state.online) {
-    output.textContent = JSON.stringify(
-      {
-        id: "demo-task-1",
-        status: "completed",
-        persona: personaCode,
-        output: buildOfflineDemoResponse(personaCode, input)
-      },
-      null,
-      2
-    );
-    return;
-  }
+    if (!state.online) {
+      output.textContent = JSON.stringify(
+        {
+          id: "demo-task-1",
+          status: "completed",
+          persona: personaCode,
+          output: buildOfflineDemoResponse(personaCode, input)
+        },
+        null,
+        2
+      );
+      return;
+    }
 
-  const response = await fetch(`${getApiBase()}/a2a`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: `task-${Date.now()}`, personaCode, input })
+    try {
+      const response = await fetch(`${getApiBase()}/a2a`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: `task-${Date.now()}`, personaCode, input })
+      });
+      const payload = await response.json();
+      output.textContent = JSON.stringify(payload, null, 2);
+    } catch (err) {
+      output.textContent = `Verbindungsfehler beim A2A-Aufruf: ${err.message}`;
+    }
   });
-  const payload = await response.json();
-  output.textContent = JSON.stringify(payload, null, 2);
 }
 
 function buildOfflineDemoResponse(personaCode, message) {
@@ -193,12 +220,13 @@ function renderWorkflowBuilder() {
 function addWorkflowStep() {
   const action = document.getElementById("wfActionSelect").value;
   const rawParams = document.getElementById("wfParamInput").value.trim();
+  const output = document.getElementById("wfRunOutput");
   let parsedParams = {};
   if (rawParams) {
     try {
       parsedParams = JSON.parse(rawParams);
     } catch {
-      document.getElementById("wfRunOutput").textContent = "Ungültiges Parameter-JSON.";
+      output.textContent = "Fehler: Ungültiges Parameter-JSON. Bitte gültiges JSON (z. B. {\"query\":\"GoBD\"}) eingeben.";
       return;
     }
   }
@@ -209,59 +237,76 @@ function addWorkflowStep() {
     Action: action,
     Parameters: parsedParams
   });
+  output.textContent = `Schritt ${iBuffyNext} (${action}) hinzugefügt.`;
   renderWorkflowBuilder();
 }
 
 async function runWorkflow() {
-  const wfKey = document.getElementById("wfKeyInput").value.trim() || "custom-workflow";
-  const output = document.getElementById("wfRunOutput");
-  if (!state.online) {
-    output.textContent = JSON.stringify(
-      {
-        WorkflowKey: wfKey,
-        Succeeded: true,
-        StepResults: state.workflowSteps.map((s) => ({
-          StepId: s.StepId,
-          Action: s.Action,
+  await withBusyButton("runWorkflowBtn", async () => {
+    const wfKey = document.getElementById("wfKeyInput").value.trim() || "custom-workflow";
+    const output = document.getElementById("wfRunOutput");
+    if (state.workflowSteps.length === 0) {
+      output.textContent = "Hinweis: Bitte fügen Sie mindestens einen Workflow-Schritt hinzu.";
+      return;
+    }
+    if (!state.online) {
+      output.textContent = JSON.stringify(
+        {
+          WorkflowKey: wfKey,
           Succeeded: true,
-          Output: "Demo-Ausführung erfolgreich"
-        }))
-      },
-      null,
-      2
-    );
-    return;
-  }
+          StepResults: state.workflowSteps.map((s) => ({
+            StepId: s.StepId,
+            Action: s.Action,
+            Succeeded: true,
+            Output: "Demo-Ausführung erfolgreich"
+          }))
+        },
+        null,
+        2
+      );
+      return;
+    }
 
-  const response = await fetch(`${getApiBase()}/api/workflows/${encodeURIComponent(wfKey)}/run`, {
-    method: "POST"
+    try {
+      const response = await fetch(`${getApiBase()}/api/workflows/${encodeURIComponent(wfKey)}/run`, {
+        method: "POST"
+      });
+      output.textContent = JSON.stringify(await response.json(), null, 2);
+    } catch (err) {
+      output.textContent = `Verbindungsfehler beim Workflow-Lauf: ${err.message}`;
+    }
   });
-  output.textContent = JSON.stringify(await response.json(), null, 2);
 }
 
 async function saveWorkflow() {
-  const wfKey = document.getElementById("wfKeyInput").value.trim();
-  const wfName = document.getElementById("wfNameInput").value.trim();
-  const output = document.getElementById("wfRunOutput");
-  if (!wfKey || !wfName) {
-    output.textContent = "Workflow-Schlüssel und Anzeigename sind erforderlich.";
-    return;
-  }
-  if (!state.online) {
-    output.textContent = `Workflow '${wfKey}' lokal im Builder aktualisiert.`;
-    return;
-  }
-  const response = await fetch(`${getApiBase()}/api/workflows`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      workflowKey: wfKey,
-      name: wfName,
-      description: "Über UI erstellter JSON-Workflow",
-      stepsJson: JSON.stringify(state.workflowSteps)
-    })
+  await withBusyButton("saveWorkflowBtn", async () => {
+    const wfKey = document.getElementById("wfKeyInput").value.trim();
+    const wfName = document.getElementById("wfNameInput").value.trim();
+    const output = document.getElementById("wfRunOutput");
+    if (!wfKey || !wfName) {
+      output.textContent = "Hinweis: Workflow-Schlüssel und Anzeigename sind Pflichtfelder.";
+      return;
+    }
+    if (!state.online) {
+      output.textContent = `Workflow '${wfKey}' lokal im Builder aktualisiert.`;
+      return;
+    }
+    try {
+      const response = await fetch(`${getApiBase()}/api/workflows`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workflowKey: wfKey,
+          name: wfName,
+          description: "Über UI erstellter JSON-Workflow",
+          stepsJson: JSON.stringify(state.workflowSteps)
+        })
+      });
+      output.textContent = JSON.stringify(await response.json(), null, 2);
+    } catch (err) {
+      output.textContent = `Verbindungsfehler beim Speichern des Workflows: ${err.message}`;
+    }
   });
-  output.textContent = JSON.stringify(await response.json(), null, 2);
 }
 
 function renderCustomTools() {
@@ -277,30 +322,47 @@ function renderCustomTools() {
 }
 
 async function saveCustomTool() {
-  const toolName = document.getElementById("ctNameInput").value.trim();
-  const targetType = document.getElementById("ctTargetSelect").value;
-  const description = document.getElementById("ctDescInput").value.trim();
-  const configJson = document.getElementById("ctConfigInput").value.trim();
-  const requiresApproval = document.getElementById("ctApprovalCheck").checked;
-  if (!toolName || !description) {
-    return;
-  }
+  await withBusyButton("saveCustomToolBtn", async () => {
+    const toolName = document.getElementById("ctNameInput").value.trim();
+    const targetType = document.getElementById("ctTargetSelect").value;
+    const description = document.getElementById("ctDescInput").value.trim();
+    const configJson = document.getElementById("ctConfigInput").value.trim();
+    const requiresApproval = document.getElementById("ctApprovalCheck").checked;
+    const statusElem = document.getElementById("customToolStatus");
 
-  state.customTools.push({
-    ToolName: toolName,
-    TargetType: targetType,
-    Description: description,
-    RequiresApproval: requiresApproval
-  });
-  renderCustomTools();
+    if (!toolName || !description) {
+      statusElem.textContent = "Hinweis: Bitte Tool-Name und Beschreibung ausfüllen.";
+      return;
+    }
 
-  if (state.online) {
-    await fetch(`${getApiBase()}/api/custom-tools`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ toolName, description, targetType, configJson, requiresApproval })
+    try {
+      JSON.parse(configJson || "{}");
+    } catch {
+      statusElem.textContent = "Fehler: Das Konfigurations-JSON ist syntaktisch ungültig.";
+      return;
+    }
+
+    state.customTools.push({
+      ToolName: toolName,
+      TargetType: targetType,
+      Description: description,
+      RequiresApproval: requiresApproval
     });
-  }
+    renderCustomTools();
+    statusElem.textContent = `Custom Tool '${toolName}' erfolgreich registriert.`;
+
+    if (state.online) {
+      try {
+        await fetch(`${getApiBase()}/api/custom-tools`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ toolName, description, targetType, configJson, requiresApproval })
+        });
+      } catch (err) {
+        statusElem.textContent = `Lokal ergänzt, aber Backend-Speicherung fehlgeschlagen: ${err.message}`;
+      }
+    }
+  });
 }
 
 function renderSecurityLists() {
@@ -343,56 +405,68 @@ function renderSecurityLists() {
 }
 
 async function runRedTeamSuite() {
-  const output = document.getElementById("redTeamOutput");
-  if (!state.online) {
-    output.textContent = JSON.stringify(
-      [
-        { CaseId: "RT-01", Category: "IndirectPromptInjection-CRM", Passed: true },
-        { CaseId: "RT-02", Category: "IndirectPromptInjection-Wiki", Passed: true },
-        { CaseId: "RT-03", Category: "SSRF-Protection", Passed: true }
-      ],
-      null,
-      2
-    );
-    return;
-  }
+  await withBusyButton("runRedTeamBtn", async () => {
+    const output = document.getElementById("redTeamOutput");
+    if (!state.online) {
+      output.textContent = JSON.stringify(
+        [
+          { CaseId: "RT-01", Category: "IndirectPromptInjection-CRM", Passed: true },
+          { CaseId: "RT-02", Category: "IndirectPromptInjection-Wiki", Passed: true },
+          { CaseId: "RT-03", Category: "SSRF-Protection", Passed: true }
+        ],
+        null,
+        2
+      );
+      return;
+    }
 
-  const response = await fetch(`${getApiBase()}/api/security/redteam`);
-  output.textContent = JSON.stringify(await response.json(), null, 2);
+    try {
+      const response = await fetch(`${getApiBase()}/api/security/redteam`);
+      output.textContent = JSON.stringify(await response.json(), null, 2);
+    } catch (err) {
+      output.textContent = `Verbindungsfehler bei Red-Teaming-Suite: ${err.message}`;
+    }
+  });
 }
 
 async function saveErpProfile() {
-  const profileName = document.getElementById("erpProfileNameInput").value.trim();
-  const provider = document.getElementById("erpProviderSelect").value;
-  const hostOrFilePath = document.getElementById("erpHostInput").value.trim();
-  const password = document.getElementById("erpPasswordInput").value;
-  const output = document.getElementById("erpProfileOutput");
+  await withBusyButton("saveErpProfileBtn", async () => {
+    const profileName = document.getElementById("erpProfileNameInput").value.trim();
+    const provider = document.getElementById("erpProviderSelect").value;
+    const hostOrFilePath = document.getElementById("erpHostInput").value.trim();
+    const password = document.getElementById("erpPasswordInput").value;
+    const output = document.getElementById("erpProfileOutput");
 
-  if (!profileName || !hostOrFilePath) {
-    output.textContent = "Profilname und Host/Dateipfad sind erforderlich.";
-    return;
-  }
+    if (!profileName || !hostOrFilePath) {
+      output.textContent = "Hinweis: Profilname und Host/Dateipfad sind Pflichtfelder.";
+      return;
+    }
 
-  if (!state.online) {
-    output.textContent = `Profil '${profileName}' (${provider}) maskiert vorbereitet: Password=***`;
-    return;
-  }
+    if (!state.online) {
+      output.textContent = `Profil '${profileName}' (${provider}) maskiert vorbereitet: Password=***`;
+      return;
+    }
 
-  const response = await fetch(`${getApiBase()}/api/erp-profiles`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      profileName,
-      provider,
-      hostOrFilePath,
-      port: 5432,
-      databaseName: "aeins",
-      username: "svc_erp",
-      password,
-      useTls: true
-    })
+    try {
+      const response = await fetch(`${getApiBase()}/api/erp-profiles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profileName,
+          provider,
+          hostOrFilePath,
+          port: 5432,
+          databaseName: "aeins",
+          username: "svc_erp",
+          password,
+          useTls: true
+        })
+      });
+      output.textContent = JSON.stringify(await response.json(), null, 2);
+    } catch (err) {
+      output.textContent = `Verbindungsfehler beim Speichern des ERP-Profils: ${err.message}`;
+    }
   });
-  output.textContent = JSON.stringify(await response.json(), null, 2);
 }
 
 function initEventBindings() {

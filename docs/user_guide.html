@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>agent-suite – Benutzerhandbuch (Offline Zero-CDN)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem; line-height: 1.6; }
+    main { max-width: 960px; margin: 0 auto; }
+    h1, h2 { color: #38bdf8; }
+    section { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1.2rem 1.4rem; margin-bottom: 1.2rem; }
+    code, pre { background: #0b1220; padding: 0.2rem 0.45rem; border-radius: 4px; color: #bae6fd; }
+    pre { padding: 0.8rem; overflow-x: auto; }
+    svg { width: 100%; height: auto; background: #0b1220; border-radius: 6px; padding: 0.5rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; }
+    th, td { border: 1px solid #334155; padding: 0.5rem 0.7rem; text-align: left; }
+    th { background: #0b1220; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>agent-suite – Benutzerhandbuch (100 % Offline)</h1>
+    <p>Kompakte Bedienungsanleitung für Multi-Agenten-Chat, Workflow-Builder, Freigabe-Center und die 3 Testdatenbanken.</p>
+
+    <section>
+      <h2>1. Schnellstart-Ablauf</h2>
+      <svg viewBox="0 0 820 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schnellstart-Ablauf">
+        <rect x="15" y="30" width="220" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+        <text x="125" y="58" fill="#e2e8f0" text-anchor="middle" font-size="14" font-weight="bold">1. Konsole starten</text>
+        <text x="125" y="78" fill="#94a3b8" text-anchor="middle" font-size="12">frontend/index.html öffnen</text>
+        <line x1="235" y1="62" x2="290" y2="62" stroke="#38bdf8" stroke-width="2"/>
+        <polygon points="290,56 302,62 290,68" fill="#38bdf8"/>
+        <rect x="302" y="30" width="220" height="65" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+        <text x="412" y="58" fill="#e2e8f0" text-anchor="middle" font-size="14" font-weight="bold">2. Modus wählen</text>
+        <text x="412" y="78" fill="#94a3b8" text-anchor="middle" font-size="12">Live (Port 5000) oder Demo</text>
+        <line x1="522" y1="62" x2="577" y2="62" stroke="#38bdf8" stroke-width="2"/>
+        <polygon points="577,56 589,62 577,68" fill="#38bdf8"/>
+        <rect x="589" y="30" width="215" height="65" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
+        <text x="696" y="58" fill="#e2e8f0" text-anchor="middle" font-size="14" font-weight="bold">3. Sicher arbeiten</text>
+        <text x="696" y="78" fill="#94a3b8" text-anchor="middle" font-size="12">Freigaben &amp; Audit-Log aktiv</text>
+      </svg>
+      <pre>python3 -m http.server 5500 --directory frontend</pre>
+    </section>
+
+    <section>
+      <h2>2. Statusanzeigen &amp; Schutzmechanismen</h2>
+      <table>
+        <thead>
+          <tr><th>Element</th><th>Bedeutung</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>Verbunden (C# Orchestrator)</code></td><td>Live-Anbindung über SSE / A2A / REST aktiv.</td></tr>
+          <tr><td><code>Demo-Modus (Offline)</code></td><td>Testbetrieb im Browser ohne laufendes Backend.</td></tr>
+          <tr><td><code>&lt;untrusted_data&gt;</code></td><td>Kapselt fremde E-Mails/Notizen, sodass Prompt-Injections wirkungslos bleiben.</td></tr>
+          <tr><td><code>Freigaben &amp; Security-Harness</code></td><td>Schreibaktionen starten erst nach expliziter Freigabe durch den Nutzer.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>3. Entscheidungsbaum bei Problemen</h2>
+      <svg viewBox="0 0 820 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Troubleshooting">
+        <rect x="20" y="45" width="180" height="55" rx="8" fill="#1e293b" stroke="#ef4444" stroke-width="2"/>
+        <text x="110" y="77" fill="#e2e8f0" text-anchor="middle" font-size="13" font-weight="bold">Fehler / Hinweis?</text>
+        <line x1="200" y1="60" x2="290" y2="35" stroke="#94a3b8" stroke-width="2"/>
+        <line x1="200" y1="72" x2="290" y2="72" stroke="#94a3b8" stroke-width="2"/>
+        <line x1="200" y1="85" x2="290" y2="115" stroke="#94a3b8" stroke-width="2"/>
+        <rect x="290" y="10" width="510" height="36" rx="6" fill="#0b1220" stroke="#334155"/>
+        <text x="305" y="33" fill="#e2e8f0" font-size="12">Demo-Modus statt Verbunden -&gt; C#-McpServer auf Port 5000 starten &amp; URL prüfen</text>
+        <rect x="290" y="54" width="510" height="36" rx="6" fill="#0b1220" stroke="#334155"/>
+        <text x="305" y="77" fill="#e2e8f0" font-size="12">Ungültiges Parameter-JSON -&gt; Doppelte Anführungszeichen im JSON prüfen</text>
+        <rect x="290" y="98" width="510" height="36" rx="6" fill="#0b1220" stroke="#334155"/>
+        <text x="305" y="121" fill="#e2e8f0" font-size="12">Aktion blockiert (401/Rejected) -&gt; Freigabe im Tab "Freigaben" oder Operator-Key prüfen</text>
+      </svg>
+    </section>
+  </main>
+</body>
+</html>

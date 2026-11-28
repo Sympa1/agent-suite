@@ -47,6 +47,49 @@ public static class SsrfGuard
         return true;
     }
 
+    /// <summary>
+    /// Erweiterte SSRF-Prüfung inklusive DNS-Auflösung gegen DNS-Rebinding auf interne IPs.
+    /// </summary>
+    public static async Task<(bool IsValid, string Reason)> ValidateExternalEndpointWithDnsAsync(
+        string? rawUrl,
+        bool allowHttpForDev,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryValidateExternalEndpoint(rawUrl, allowHttpForDev, out string sBuffyReason))
+        {
+            return (false, sBuffyReason);
+        }
+
+        var uri = new Uri(rawUrl!.Trim());
+        if (IPAddress.TryParse(uri.DnsSafeHost, out _))
+        {
+            return (true, "OK");
+        }
+
+        try
+        {
+            IPAddress[] addresses = await Dns.GetHostAddressesAsync(uri.DnsSafeHost, cancellationToken);
+            if (addresses.Length == 0)
+            {
+                return (false, $"Hostname '{uri.DnsSafeHost}' konnte nicht aufgelöst werden.");
+            }
+
+            foreach (IPAddress resolvedIp in addresses)
+            {
+                if (IsPrivateOrReservedIp(resolvedIp))
+                {
+                    return (false, $"DNS-Auflösung für '{uri.DnsSafeHost}' verweist auf gesperrte interne IP '{resolvedIp}'.");
+                }
+            }
+
+            return (true, "OK");
+        }
+        catch (SocketException)
+        {
+            return (false, $"DNS-Auflösung für '{uri.DnsSafeHost}' fehlgeschlagen.");
+        }
+    }
+
     public static bool IsPrivateOrReservedIp(IPAddress address)
     {
         if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any))
