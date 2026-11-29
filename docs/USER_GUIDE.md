@@ -35,9 +35,11 @@ flowchart LR
 2. Nutzen Sie einen der **Schnelltest-Buttons** (z. B. *KD-10002 Mahnstufe 3* oder *KD-10005 Untrusted-Test*) oder geben Sie Ihre eigene Frage ein.
 3. Klicken Sie auf **Per SSE senden** (laufende Textausgabe) oder **Als A2A-Task (`/a2a`)**.
 
-### B) Visueller Workflow-Builder
-- Stellen Sie im Tab **Visueller Workflow-Builder** fertige Prüfschritte (z. B. `Erp.GetOpenInvoicesByDunningLevel` + `Wiki.SearchProcessGuides`) zusammen.
-- Rechts sehen Sie sofort das erzeugte JSON und können den Ablauf über **Deterministisch ausführen** starten.
+### B) n8n-artiger Node-Graph Workflow-Builder
+- Im Tab **Visueller Workflow-Builder** gestalten Sie Abläufe frei auf einem Raster-Canvas:
+  1. **Nodes hinzufügen:** Über `+ Trigger`, `+ ERP/Wiki Aktion`, `+ IF-Bedingung` (`true`/`false`), `+ Freigabe-Gate` oder `+ Ergebnis` – oder direkt den **Beispiel-Graph** laden.
+  2. **Verschieben & Verbinden:** Nodes frei per Maus ziehen; zum Verknüpfen erst einen Ausgangs-Port (`out` / `true` / `false`) und anschließend den `in`-Port der Ziel-Node anklicken.
+  3. **Inspektor & Ausführen:** Rechts Eigenschaften bearbeiten (`Übernehmen`) und mit **Graph ausführen** deterministisch starten (durchlaufene Nodes leuchten grün).
 
 ### C) Freigaben & Security-Harness (Schutz vor Fehlbuchungen)
 ```mermaid

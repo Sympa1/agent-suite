@@ -75,6 +75,53 @@ public class Phase2ArchitectureTests
     }
 
     [Fact]
+    public async Task DeterministicWorkflowRunner_ShouldRouteN8nGraphConditionAndDetectCycles()
+    {
+        var runner = new DeterministicWorkflowRunner();
+        runner.RegisterAction("Erp.Check", (_, _) => Task.FromResult("Kunde KD-10002 Mahnstufe 3"));
+        runner.RegisterAction("Wiki.Guide", (_, _) => Task.FromResult("Mahnwesen Leitfaden"));
+
+        const string graphJson = """
+        {
+          "nodes": [
+            { "id": "n1", "type": "trigger", "label": "Start" },
+            { "id": "n2", "type": "action", "label": "ERP", "action": "Erp.Check" },
+            { "id": "n3", "type": "condition", "label": "KD-10002?", "conditionContains": "KD-10002" },
+            { "id": "n4", "type": "action", "label": "Wiki", "action": "Wiki.Guide" },
+            { "id": "n5", "type": "output", "label": "Ende" }
+          ],
+          "edges": [
+            { "id": "e1", "sourceNodeId": "n1", "sourcePort": "out", "targetNodeId": "n2" },
+            { "id": "e2", "sourceNodeId": "n2", "sourcePort": "out", "targetNodeId": "n3" },
+            { "id": "e3", "sourceNodeId": "n3", "sourcePort": "true", "targetNodeId": "n4" },
+            { "id": "e4", "sourceNodeId": "n4", "sourcePort": "out", "targetNodeId": "n5" }
+          ]
+        }
+        """;
+
+        var result = await runner.ExecuteAsync("n8n-demo", graphJson);
+        Assert.True(result.Succeeded);
+        Assert.Equal(5, result.StepResults.Count);
+        Assert.Equal("Mahnwesen Leitfaden", result.StepResults[4].Output);
+
+        const string cycleJson = """
+        {
+          "nodes": [
+            { "id": "n1", "type": "trigger", "label": "Start" },
+            { "id": "n2", "type": "action", "label": "Loop", "action": "Erp.Check" }
+          ],
+          "edges": [
+            { "id": "e1", "sourceNodeId": "n1", "sourcePort": "out", "targetNodeId": "n2" },
+            { "id": "e2", "sourceNodeId": "n2", "sourcePort": "out", "targetNodeId": "n2" }
+          ]
+        }
+        """;
+
+        var cycleResult = await runner.ExecuteAsync("n8n-cycle", cycleJson);
+        Assert.False(cycleResult.Succeeded);
+    }
+
+    [Fact]
     public async Task OrchestratorDbSeeder_ShouldSeedPersonasAndWorkflowsIdempotently()
     {
         var options = new DbContextOptionsBuilder<OrchestratorDbContext>()

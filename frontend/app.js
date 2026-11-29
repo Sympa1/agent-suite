@@ -6,20 +6,54 @@
  * und REST mit dem C#-Orchestrator; fällt bei Offline-Betrieb sauber in den Demo-Modus zurück.
  */
 
+function createDefaultWorkflowGraph() {
+  return {
+    nodes: [
+      { id: "n1", type: "trigger", label: "Mahnprüfung Start", x: 24, y: 150 },
+      {
+        id: "n2",
+        type: "action",
+        label: "ERP Mahnstufe >= 2",
+        action: "Erp.GetOpenInvoicesByDunningLevel",
+        parameters: { minDunningLevel: "2" },
+        x: 245,
+        y: 150
+      },
+      {
+        id: "n3",
+        type: "condition",
+        label: "IF KD-10002 offen?",
+        conditionContains: "KD-10002",
+        x: 470,
+        y: 150
+      },
+      {
+        id: "n4",
+        type: "action",
+        label: "Wiki Mahnwesen",
+        action: "Wiki.SearchProcessGuides",
+        parameters: { query: "Mahnwesen" },
+        x: 705,
+        y: 65
+      },
+      { id: "n5", type: "output", label: "Bericht ausgeben", x: 705, y: 245 }
+    ],
+    edges: [
+      { id: "e1", sourceNodeId: "n1", sourcePort: "out", targetNodeId: "n2" },
+      { id: "e2", sourceNodeId: "n2", sourcePort: "out", targetNodeId: "n3" },
+      { id: "e3", sourceNodeId: "n3", sourcePort: "true", targetNodeId: "n4" },
+      { id: "e4", sourceNodeId: "n3", sourcePort: "false", targetNodeId: "n5" },
+      { id: "e5", sourceNodeId: "n4", sourcePort: "out", targetNodeId: "n5" }
+    ]
+  };
+}
+
 const state = {
   online: false,
-  workflowSteps: [
-    {
-      StepId: "step-1-erp",
-      Action: "Erp.GetOpenInvoicesByDunningLevel",
-      Parameters: { minDunningLevel: "2" }
-    },
-    {
-      StepId: "step-2-wiki",
-      Action: "Wiki.SearchProcessGuides",
-      Parameters: { query: "Mahnwesen" }
-    }
-  ],
+  workflowGraph: createDefaultWorkflowGraph(),
+  selectedNodeId: "n2",
+  pendingSourcePort: null,
+  executedNodeIds: new Set(),
   customTools: [
     {
       ToolName: "Erp.ReadBlockedCustomers",
@@ -200,80 +234,379 @@ function buildOfflineDemoResponse(personaCode, message) {
   return `[${personaCode}] Demo-Antwort auf: "${message}". Verbinde den C#-Orchestrator für Live-SQLite-/Ollama-Abfragen.`;
 }
 
-function renderWorkflowBuilder() {
-  const list = document.getElementById("wfStepsList");
-  const preview = document.getElementById("wfJsonPreview");
-  list.replaceChildren();
-
-  state.workflowSteps.forEach((step, iBuffyIndex) => {
-    const li = document.createElement("li");
-    const label = document.createElement("span");
-    label.textContent = `${iBuffyIndex + 1}. ${step.StepId} -> ${step.Action}`;
-
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "btn-secondary";
-    removeBtn.textContent = "Entfernen";
-    removeBtn.addEventListener("click", () => {
-      state.workflowSteps.splice(iBuffyIndex, 1);
-      renderWorkflowBuilder();
-    });
-
-    li.appendChild(label);
-    li.appendChild(removeBtn);
-    list.appendChild(li);
-  });
-
-  preview.textContent = JSON.stringify(state.workflowSteps, null, 2);
+function getNodePortPosition(node, portName, isInput) {
+  const iBuffyWidth = 188;
+  if (isInput) {
+    return { x: node.x + 14, y: node.y + 68 };
+  }
+  if (portName === "true") {
+    return { x: node.x + iBuffyWidth - 48, y: node.y + 68 };
+  }
+  if (portName === "false") {
+    return { x: node.x + iBuffyWidth - 14, y: node.y + 68 };
+  }
+  return { x: node.x + iBuffyWidth - 18, y: node.y + 68 };
 }
 
-function addWorkflowStep() {
-  const action = document.getElementById("wfActionSelect").value;
-  const rawParams = document.getElementById("wfParamInput").value.trim();
-  const output = document.getElementById("wfRunOutput");
-  let parsedParams = {};
-  if (rawParams) {
-    try {
-      parsedParams = JSON.parse(rawParams);
-    } catch {
-      output.textContent = "Fehler: Ungültiges Parameter-JSON. Bitte gültiges JSON (z. B. {\"query\":\"GoBD\"}) eingeben.";
+function renderWorkflowEdges() {
+  const svg = document.getElementById("wfEdgesSvg");
+  const list = document.getElementById("wfEdgesList");
+  svg.replaceChildren();
+  list.replaceChildren();
+
+  const nodeMap = new Map(state.workflowGraph.nodes.map((n) => [n.id, n]));
+  state.workflowGraph.edges.forEach((edge, iBuffyIdx) => {
+    const src = nodeMap.get(edge.sourceNodeId);
+    const dst = nodeMap.get(edge.targetNodeId);
+    if (!src || !dst) {
       return;
     }
+
+    const p1 = getNodePortPosition(src, edge.sourcePort, false);
+    const p2 = getNodePortPosition(dst, "in", true);
+    const dx = Math.max(45, Math.abs(p2.x - p1.x) * 0.5);
+
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke-width", "2.5");
+    if (edge.sourcePort === "true") {
+      path.setAttribute("stroke", "#10b981");
+    } else if (edge.sourcePort === "false") {
+      path.setAttribute("stroke", "#ef4444");
+    } else {
+      path.setAttribute("stroke", "#38bdf8");
+    }
+    svg.appendChild(path);
+
+    const li = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = `${src.label} [${edge.sourcePort}] -> ${dst.label}`;
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn-secondary";
+    delBtn.textContent = "X";
+    delBtn.addEventListener("click", () => {
+      state.workflowGraph.edges.splice(iBuffyIdx, 1);
+      renderWorkflowBuilder();
+    });
+    li.appendChild(label);
+    li.appendChild(delBtn);
+    list.appendChild(li);
+  });
+}
+
+function renderNodeInspector() {
+  const emptyHint = document.getElementById("wfInspectorEmpty");
+  const fieldsBox = document.getElementById("wfInspectorFields");
+  const node = state.workflowGraph.nodes.find((n) => n.id === state.selectedNodeId);
+
+  if (!node) {
+    emptyHint.classList.remove("hidden");
+    fieldsBox.classList.add("hidden");
+    return;
   }
 
-  const iBuffyNext = state.workflowSteps.length + 1;
-  state.workflowSteps.push({
-    StepId: `step-${iBuffyNext}`,
-    Action: action,
-    Parameters: parsedParams
+  emptyHint.classList.add("hidden");
+  fieldsBox.classList.remove("hidden");
+  document.getElementById("nodeLabelInput").value = node.label || "";
+  document.getElementById("nodeActionGroup").classList.toggle("hidden", node.type !== "action");
+  document.getElementById("nodeParamsGroup").classList.toggle("hidden", node.type !== "action");
+  document.getElementById("nodeConditionGroup").classList.toggle("hidden", node.type !== "condition");
+
+  if (node.type === "action") {
+    document.getElementById("nodeActionSelect").value = node.action || "Erp.GetOpenInvoicesByDunningLevel";
+    document.getElementById("nodeParamsInput").value = JSON.stringify(node.parameters || {}, null, 2);
+  }
+  if (node.type === "condition") {
+    document.getElementById("nodeConditionInput").value = node.conditionContains || "";
+  }
+}
+
+function renderWorkflowBuilder() {
+  const nodesLayer = document.getElementById("wfNodesLayer");
+  const preview = document.getElementById("wfJsonPreview");
+  nodesLayer.replaceChildren();
+
+  state.workflowGraph.nodes.forEach((node) => {
+    const card = document.createElement("div");
+    card.className = `n8n-node n8n-node-${node.type}`;
+    if (node.id === state.selectedNodeId) {
+      card.classList.add("selected");
+    }
+    if (state.executedNodeIds.has(node.id)) {
+      card.classList.add("executed");
+    }
+    card.style.left = `${node.x}px`;
+    card.style.top = `${node.y}px`;
+
+    const header = document.createElement("div");
+    header.className = "n8n-node-header";
+    const typeSpan = document.createElement("span");
+    typeSpan.textContent = node.type;
+    const idSpan = document.createElement("span");
+    idSpan.textContent = node.id;
+    header.appendChild(typeSpan);
+    header.appendChild(idSpan);
+
+    const title = document.createElement("div");
+    title.className = "n8n-node-title";
+    title.textContent = node.label;
+
+    const sub = document.createElement("div");
+    sub.className = "n8n-node-sub";
+    if (node.type === "action") {
+      sub.textContent = node.action || "";
+    } else if (node.type === "condition") {
+      sub.textContent = `enthält: "${node.conditionContains || ""}"`;
+    } else {
+      sub.textContent = node.type === "trigger" ? "Startknoten" : node.type;
+    }
+
+    const portsRow = document.createElement("div");
+    portsRow.className = "n8n-ports-row";
+
+    if (node.type !== "trigger") {
+      const inPort = document.createElement("button");
+      inPort.type = "button";
+      inPort.className = "n8n-port";
+      inPort.textContent = "in";
+      inPort.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        connectPendingPortTo(node.id);
+      });
+      portsRow.appendChild(inPort);
+    }
+
+    const outGroup = document.createElement("div");
+    outGroup.className = "n8n-ports-out";
+    const outPorts = node.type === "condition"
+      ? ["true", "false"]
+      : node.type === "output" || node.type === "approval"
+        ? []
+        : ["out"];
+
+    outPorts.forEach((portName) => {
+      const outPort = document.createElement("button");
+      outPort.type = "button";
+      outPort.className = "n8n-port";
+      if (state.pendingSourcePort &&
+          state.pendingSourcePort.nodeId === node.id &&
+          state.pendingSourcePort.portName === portName) {
+        outPort.classList.add("port-active");
+      }
+      outPort.textContent = portName;
+      outPort.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        state.pendingSourcePort = { nodeId: node.id, portName };
+        document.getElementById("wfConnectHint").textContent =
+          `Ausgang '${node.label} [${portName}]' gewählt – klicke jetzt auf den 'in'-Port einer Ziel-Node.`;
+        renderWorkflowBuilder();
+      });
+      outGroup.appendChild(outPort);
+    });
+    portsRow.appendChild(outGroup);
+
+    card.appendChild(header);
+    card.appendChild(title);
+    card.appendChild(sub);
+    card.appendChild(portsRow);
+
+    card.addEventListener("pointerdown", (downEvent) => {
+      if (downEvent.target.closest("button")) {
+        return;
+      }
+      state.selectedNodeId = node.id;
+      const startX = downEvent.clientX - node.x;
+      const startY = downEvent.clientY - node.y;
+
+      function onMove(moveEvent) {
+        node.x = Math.max(8, Math.round(moveEvent.clientX - startX));
+        node.y = Math.max(8, Math.round(moveEvent.clientY - startY));
+        card.style.left = `${node.x}px`;
+        card.style.top = `${node.y}px`;
+        renderWorkflowEdges();
+        preview.textContent = JSON.stringify(state.workflowGraph, null, 2);
+      }
+
+      function onUp() {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        renderWorkflowBuilder();
+      }
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      renderNodeInspector();
+    });
+
+    nodesLayer.appendChild(card);
   });
-  output.textContent = `Schritt ${iBuffyNext} (${action}) hinzugefügt.`;
+
+  renderWorkflowEdges();
+  renderNodeInspector();
+  preview.textContent = JSON.stringify(state.workflowGraph, null, 2);
+}
+
+function connectPendingPortTo(targetNodeId) {
+  const pending = state.pendingSourcePort;
+  const hint = document.getElementById("wfConnectHint");
+  if (!pending) {
+    hint.textContent = "Hinweis: Bitte zuerst einen Ausgangs-Port (out/true/false) anklicken.";
+    return;
+  }
+  if (pending.nodeId === targetNodeId) {
+    hint.textContent = "Hinweis: Selbstverbindungen auf dieselbe Node sind zur Zyklusvermeidung gesperrt.";
+    state.pendingSourcePort = null;
+    renderWorkflowBuilder();
+    return;
+  }
+
+  state.workflowGraph.edges = state.workflowGraph.edges.filter(
+    (e) => !(e.sourceNodeId === pending.nodeId && e.sourcePort === pending.portName)
+  );
+  state.workflowGraph.edges.push({
+    id: `e-${Date.now()}`,
+    sourceNodeId: pending.nodeId,
+    sourcePort: pending.portName,
+    targetNodeId
+  });
+  state.pendingSourcePort = null;
+  hint.textContent = "Verbindung erstellt.";
   renderWorkflowBuilder();
+}
+
+function addNodeToGraph(nodeType) {
+  const iBuffyNext = state.workflowGraph.nodes.length + 1;
+  const sBuffyId = `n${iBuffyNext}-${Date.now().toString().slice(-3)}`;
+  const xOffset = 40 + ((iBuffyNext - 1) % 4) * 215;
+  const yOffset = 40 + Math.floor((iBuffyNext - 1) / 4) * 140;
+
+  const newNode = {
+    id: sBuffyId,
+    type: nodeType,
+    label: nodeType === "trigger" ? "Neuer Trigger"
+      : nodeType === "condition" ? "IF-Prüfung"
+      : nodeType === "approval" ? "Freigabe-Gate"
+      : nodeType === "output" ? "Ausgabe"
+      : "ERP-Abfrage",
+    x: xOffset,
+    y: yOffset
+  };
+  if (nodeType === "action") {
+    newNode.action = "Erp.GetCustomerSummary";
+    newNode.parameters = { customerNumber: "KD-10002" };
+  }
+  if (nodeType === "condition") {
+    newNode.conditionContains = "KD-10002";
+  }
+
+  state.workflowGraph.nodes.push(newNode);
+  state.selectedNodeId = sBuffyId;
+  renderWorkflowBuilder();
+}
+
+function applySelectedNodeProps() {
+  const node = state.workflowGraph.nodes.find((n) => n.id === state.selectedNodeId);
+  const output = document.getElementById("wfRunOutput");
+  if (!node) {
+    return;
+  }
+
+  node.label = document.getElementById("nodeLabelInput").value.trim() || node.label;
+  if (node.type === "action") {
+    const rawParams = document.getElementById("nodeParamsInput").value.trim();
+    try {
+      node.parameters = rawParams ? JSON.parse(rawParams) : {};
+    } catch {
+      output.textContent = "Fehler: Ungültiges Parameter-JSON in den Node-Eigenschaften.";
+      return;
+    }
+    node.action = document.getElementById("nodeActionSelect").value;
+  }
+  if (node.type === "condition") {
+    node.conditionContains = document.getElementById("nodeConditionInput").value.trim();
+  }
+
+  output.textContent = `Eigenschaften von Node '${node.label}' übernommen.`;
+  renderWorkflowBuilder();
+}
+
+function deleteSelectedNode() {
+  if (!state.selectedNodeId) {
+    return;
+  }
+  const sBuffyId = state.selectedNodeId;
+  state.workflowGraph.nodes = state.workflowGraph.nodes.filter((n) => n.id !== sBuffyId);
+  state.workflowGraph.edges = state.workflowGraph.edges.filter(
+    (e) => e.sourceNodeId !== sBuffyId && e.targetNodeId !== sBuffyId
+  );
+  state.selectedNodeId = state.workflowGraph.nodes[0]?.id || null;
+  renderWorkflowBuilder();
+}
+
+function simulateOfflineGraphExecution(wfKey) {
+  const nodeMap = new Map(state.workflowGraph.nodes.map((n) => [n.id, n]));
+  let current = state.workflowGraph.nodes.find((n) => n.type === "trigger") || state.workflowGraph.nodes[0];
+  const results = [];
+  const visited = new Set();
+  let sBuffyLastOutput = "";
+  state.executedNodeIds.clear();
+
+  while (current) {
+    if (visited.has(current.id)) {
+      results.push({ StepId: current.id, Action: current.type, Succeeded: false, Output: "Zyklus erkannt" });
+      return { WorkflowKey: wfKey, Succeeded: false, StepResults: results };
+    }
+    visited.add(current.id);
+    state.executedNodeIds.add(current.id);
+
+    let sBuffyPort = "out";
+    if (current.type === "trigger") {
+      results.push({ StepId: current.id, Action: "Trigger", Succeeded: true, Output: current.label });
+    } else if (current.type === "action") {
+      if (current.action === "Erp.GetOpenInvoicesByDunningLevel") {
+        sBuffyLastOutput = "KD-10002 | RE-2026-002 | Mahnstufe 3 | offen 2475.00 EUR";
+      } else if (current.action === "Wiki.SearchProcessGuides") {
+        sBuffyLastOutput = "Wiki-Guide: mahnwesen-stufen-und-liefersperre (Mahnstufe 3 -> Liefersperre)";
+      } else {
+        sBuffyLastOutput = `${current.action} ausgeführt`;
+      }
+      results.push({ StepId: current.id, Action: current.action, Succeeded: true, Output: sBuffyLastOutput });
+    } else if (current.type === "condition") {
+      const needle = current.conditionContains || "";
+      const matched = needle.length > 0 && sBuffyLastOutput.toLowerCase().includes(needle.toLowerCase());
+      sBuffyPort = matched ? "true" : "false";
+      results.push({ StepId: current.id, Action: `IF(${needle})`, Succeeded: true, Output: `Verzweigung -> ${sBuffyPort}` });
+    } else if (current.type === "approval") {
+      results.push({ StepId: current.id, Action: "HumanInTheLoop", Succeeded: true, Output: "Wartet auf Operator-Freigabe" });
+      return { WorkflowKey: wfKey, Succeeded: true, StepResults: results };
+    } else if (current.type === "output") {
+      results.push({ StepId: current.id, Action: "Output", Succeeded: true, Output: sBuffyLastOutput });
+      return { WorkflowKey: wfKey, Succeeded: true, StepResults: results };
+    }
+
+    const edge = state.workflowGraph.edges.find(
+      (e) => e.sourceNodeId === current.id && e.sourcePort === sBuffyPort
+    );
+    current = edge ? nodeMap.get(edge.targetNodeId) || null : null;
+  }
+
+  return { WorkflowKey: wfKey, Succeeded: true, StepResults: results };
 }
 
 async function runWorkflow() {
   await withBusyButton("runWorkflowBtn", async () => {
     const wfKey = document.getElementById("wfKeyInput").value.trim() || "custom-workflow";
     const output = document.getElementById("wfRunOutput");
-    if (state.workflowSteps.length === 0) {
-      output.textContent = "Hinweis: Bitte fügen Sie mindestens einen Workflow-Schritt hinzu.";
+    if (state.workflowGraph.nodes.length === 0) {
+      output.textContent = "Hinweis: Bitte mindestens eine Node im Canvas anlegen.";
       return;
     }
     if (!state.online) {
-      output.textContent = JSON.stringify(
-        {
-          WorkflowKey: wfKey,
-          Succeeded: true,
-          StepResults: state.workflowSteps.map((s) => ({
-            StepId: s.StepId,
-            Action: s.Action,
-            Succeeded: true,
-            Output: "Demo-Ausführung erfolgreich"
-          }))
-        },
-        null,
-        2
-      );
+      const simResult = simulateOfflineGraphExecution(wfKey);
+      renderWorkflowBuilder();
+      output.textContent = JSON.stringify(simResult, null, 2);
       return;
     }
 
@@ -298,7 +631,7 @@ async function saveWorkflow() {
       return;
     }
     if (!state.online) {
-      output.textContent = `Workflow '${wfKey}' lokal im Builder aktualisiert.`;
+      output.textContent = `Workflow-Graph '${wfKey}' lokal im Builder aktualisiert.`;
       return;
     }
     try {
@@ -308,8 +641,8 @@ async function saveWorkflow() {
         body: JSON.stringify({
           workflowKey: wfKey,
           name: wfName,
-          description: "Über UI erstellter JSON-Workflow",
-          stepsJson: JSON.stringify(state.workflowSteps)
+          description: "Über n8n-Canvas erstellter Node-Graph-Workflow",
+          stepsJson: JSON.stringify(state.workflowGraph)
         })
       });
       output.textContent = JSON.stringify(await response.json(), null, 2);
@@ -527,7 +860,19 @@ function initEventBindings() {
     });
   });
 
-  document.getElementById("addStepBtn").addEventListener("click", addWorkflowStep);
+  document.getElementById("addTriggerNodeBtn").addEventListener("click", () => addNodeToGraph("trigger"));
+  document.getElementById("addActionNodeBtn").addEventListener("click", () => addNodeToGraph("action"));
+  document.getElementById("addConditionNodeBtn").addEventListener("click", () => addNodeToGraph("condition"));
+  document.getElementById("addApprovalNodeBtn").addEventListener("click", () => addNodeToGraph("approval"));
+  document.getElementById("addOutputNodeBtn").addEventListener("click", () => addNodeToGraph("output"));
+  document.getElementById("loadPresetGraphBtn").addEventListener("click", () => {
+    state.workflowGraph = createDefaultWorkflowGraph();
+    state.selectedNodeId = "n2";
+    state.executedNodeIds.clear();
+    renderWorkflowBuilder();
+  });
+  document.getElementById("applyNodePropsBtn").addEventListener("click", applySelectedNodeProps);
+  document.getElementById("deleteSelectedNodeBtn").addEventListener("click", deleteSelectedNode);
   document.getElementById("runWorkflowBtn").addEventListener("click", runWorkflow);
   document.getElementById("saveWorkflowBtn").addEventListener("click", saveWorkflow);
   document.getElementById("saveCustomToolBtn").addEventListener("click", saveCustomTool);

@@ -6,6 +6,19 @@
 
 ---
 
+## [2026-11-29 09:00] – n8n-artiger Node-Graph Workflow-Builder (`frontend/` & `DeterministicWorkflowRunner`)
+- **Durchgeführte Änderungen:**
+  - `DeterministicWorkflowRunner.cs`: Abwärtskompatibel erweitert um n8n-artige Workflow-Graphen (`nodes`/`edges`) mit `trigger`, `action`, `condition` (`true`/`false`-Routing), `approval` (Human-in-the-Loop-Pause), `output` sowie hartem Zyklus- und Schrittlimit (`MaxGraphSteps = 50`).
+  - `frontend/index.html`, `frontend/styles.css`, `frontend/app.js`: Listen-Builder durch ein interaktives Zero-CDN Node-Graph-Canvas mit SVG-Bézier-Verbindungslinien, Drag-&-Drop-Nodes (Pointer Events), Port-zu-Port-Verknüpfung, Node-Inspektor, Beispiel-Graph und visueller Ausführungs-Markierung ersetzt.
+  - Tests (`Phase2ArchitectureTests.cs`, `test_ui_ux.py`, `test_e2e_pipeline.py`) und Dokumentation (`TECHNICAL_DOCS.md`, `USER_GUIDE.md`, `README.md`) aktualisiert.
+- **Architekturentscheidungen (Warum):**
+  - Reine HTML5-/SVG-/Vanilla-JS-Umsetzung ohne externe Graph-Libraries erhält die Zero-CDN- und Lizenzsicherheit; abwärtskompatible Graph-Erkennung im Runner hält bestehende lineare Workflows in `orchestrator.db` lauffähig.
+- **Verifikation:** `core/tests` (2), `wiki/tests` (1), `frontend/tests` (2), `tests/e2e` (3), `check_downloads.py` und `check_harness.py` alle **PASSED**.
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/n8n-workflow-builder` in `dev` mergen und auf `origin/dev` pushen.
+
+---
+
 ## [2026-11-29 08:52] – Finale Härtung, MIT-Lizenz, LLM-Chat-Verdrahtung & Operator-Key-UI
 - **Durchgeführte Änderungen:**
   - `LICENSE` (MIT-Lizenz) im Repository-Root angelegt.

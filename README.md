@@ -71,7 +71,7 @@ agent-suite/
 | **Phase 2** | **MCP-Hub, ERP-Adapter & Orchestrator (`core/`):** `ConnectionFactory` (`IDataProtector`), `AgentSuite.McpServer` (Lese-/Schreib-Tools & externe MCP-Registry), `AgentSuite.Orchestrator` (DB 3 `orchestrator.db`, Semantic Kernel + OllamaSharp, deterministischer JSON-Workflow-Runner) sowie A2A-/SSE-Endpunkte. | ✅ **Umgesetzt** *(Online .NET-Build offen)* |
 | **Phase 3** | **Autarkes Django-Testwiki (`wiki/`):** Django-App mit Migration `0001_initial`, Admin-Panel, Headless-JSON-API, 4 Beispiel-PNGs, `wiki/data/wiki.db` und Read-Only `WikiDbContext`. | ✅ **Umgesetzt** |
 | **Phase 4** | **Runtime-Cybersecurity-Harness (`AgentSuite.Security`):** `IFunctionInvocationFilter`, Human-in-the-Loop-Freigaben (`ApprovalPolicyService`), `<untrusted_data>`-Isolierung, `SsrfGuard` & `RedTeamEvalRunner`. | ✅ **Umgesetzt** |
-| **UI** | **Entkoppeltes Frontend (`frontend/`):** Zero-CDN Web-Konsole mit SSE-Chat, A2A-Dispatch, visuellem JSON-Workflow-Builder, Custom-Tool-Builder, Freigabe-Center & Offline-Demo-Modus. | ✅ **Umgesetzt** |
+| **UI** | **Entkoppeltes Frontend (`frontend/`):** Zero-CDN Web-Konsole mit SSE-Chat, A2A-Dispatch, **n8n-artigem Node-Graph Workflow-Builder** (Drag & Drop, SVG-Kanten, `IF`-Verzweigungen), Custom-Tool-Builder, Freigabe-Center & Offline-Demo-Modus. | ✅ **Umgesetzt** |
 
 ---
 

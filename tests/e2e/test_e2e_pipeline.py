@@ -107,6 +107,53 @@ class EndToEndPipelineTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_n8n_graph_condition_routing_against_databases(self) -> None:
+        """Simuliert den n8n-Node-Graph-Durchlauf (Trigger -> ERP -> IF KD-10002 -> Wiki -> Output)."""
+        import json
+
+        repo_root = Path(__file__).resolve().parents[2]
+        erp_db = repo_root / "core" / "data" / "mock_erp.db"
+        wiki_db = repo_root / "wiki" / "data" / "wiki.db"
+
+        graph = {
+            "nodes": [
+                {"id": "n1", "type": "trigger", "label": "Start"},
+                {"id": "n2", "type": "action", "action": "Erp.GetOpenInvoicesByDunningLevel"},
+                {"id": "n3", "type": "condition", "conditionContains": "KD-10002"},
+                {"id": "n4", "type": "action", "action": "Wiki.SearchProcessGuides"},
+                {"id": "n5", "type": "output", "label": "Ende"},
+            ],
+            "edges": [
+                {"id": "e1", "sourceNodeId": "n1", "sourcePort": "out", "targetNodeId": "n2"},
+                {"id": "e2", "sourceNodeId": "n2", "sourcePort": "out", "targetNodeId": "n3"},
+                {"id": "e3", "sourceNodeId": "n3", "sourcePort": "true", "targetNodeId": "n4"},
+                {"id": "e4", "sourceNodeId": "n3", "sourcePort": "false", "targetNodeId": "n5"},
+                {"id": "e5", "sourceNodeId": "n4", "sourcePort": "out", "targetNodeId": "n5"},
+            ],
+        }
+        sBuffySerialized = json.dumps(graph)
+        parsed = json.loads(sBuffySerialized)
+
+        conn_erp = sqlite3.connect(erp_db)
+        conn_wiki = sqlite3.connect(wiki_db)
+        try:
+            sBuffyErpOut = conn_erp.execute(
+                "SELECT c.CustomerNumber FROM Invoices i JOIN Customers c ON c.Id = i.CustomerId WHERE i.DunningLevel >= 2"
+            ).fetchone()[0]
+            sBuffyNextPort = "true" if "KD-10002" in sBuffyErpOut else "false"
+            self.assertEqual("true", sBuffyNextPort)
+
+            next_edge = next(e for e in parsed["edges"] if e["sourceNodeId"] == "n3" and e["sourcePort"] == sBuffyNextPort)
+            self.assertEqual("n4", next_edge["targetNodeId"])
+
+            sBuffyWikiTitle = conn_wiki.execute(
+                "SELECT title FROM knowledge_wikiarticle WHERE slug = 'mahnwesen-stufen-und-liefersperre'"
+            ).fetchone()[0]
+            self.assertIn("Mahnwesen", sBuffyWikiTitle)
+        finally:
+            conn_erp.close()
+            conn_wiki.close()
+
 
 if __name__ == "__main__":
     unittest.main()

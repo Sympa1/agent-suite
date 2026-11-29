@@ -135,7 +135,7 @@ stateDiagram-v2
 | **A2A Agent Card** | `GET /.well-known/agent.json` | Liefert aktive Personas und Protokoll-Fähigkeiten (`streaming`, `humanInTheLoop`, `mcp`) |
 | **A2A Task** | `POST /a2a` | Synchroner Task-Dispatch mit 4.000-Zeichen-Limit und Audit-Protokollierung |
 | **SSE-Chat** | `POST /api/chat/stream` | Server-Sent Events (`meta`, `chunk`, `done`, `error`) über `AgentChatService` (Semantic Kernel + Ollama bei `UseLiveLlm=true`, sonst deterministischer Safe-Fallback) |
-| **Workflow-Runner** | `POST /api/workflows/{key}/run` | Deterministische Ausführung registrierter JSON-Schritte (kein `eval`/Reflection) |
+| **Workflow-Runner** | `POST /api/workflows/{key}/run` | Deterministische Ausführung linearer Schrittlisten **und** n8n-artiger Node-Graphen (`nodes`/`edges` inkl. `condition`-Routing & Zyklusschutz bis 50 Schritte, ohne `eval`/Reflection) |
 | **Freigaben** | `POST /api/approvals/{id}/decision` | Operator-Freigabe geschützt über `X-AgentSuite-Operator-Key` (`FixedTimeEquals`) |
 | **ERP-Profile** | `POST /api/erp-profiles` | Verschlüsselung via `IDataProtector` + `ConnectionFactory.MaskForAudit` |
 | **Red-Teaming** | `GET /api/security/redteam` | Führt `RedTeamEvalRunner.RunStandardSuite()` (`RT-01` bis `RT-03`) aus |

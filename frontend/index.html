@@ -68,40 +68,85 @@
       </div>
     </section>
 
-    <!-- Tab 2: Visueller Workflow-Builder -->
+    <!-- Tab 2: n8n-artiger Node-Graph Workflow-Builder -->
     <section id="tab-workflows" class="tab-panel">
-      <div class="grid-two">
-        <div class="card">
-          <h2>Visueller JSON-Workflow-Builder (ohne eval)</h2>
-          <div class="form-row">
-            <label for="wfKeyInput">Workflow-Schlüssel:</label>
+      <div class="card n8n-shell">
+        <div class="n8n-toolbar">
+          <div class="n8n-meta-inputs">
+            <label for="wfKeyInput">Key:</label>
             <input id="wfKeyInput" type="text" value="dunning-escalation-check" />
+            <label for="wfNameInput">Name:</label>
+            <input id="wfNameInput" type="text" value="Mahnstufen- &amp; Liefersperren-Graph" />
           </div>
-          <div class="form-row">
-            <label for="wfNameInput">Anzeigename:</label>
-            <input id="wfNameInput" type="text" value="Mahnstufen- &amp; Liefersperren-Prüfung" />
+          <div class="n8n-palette">
+            <button id="addTriggerNodeBtn" type="button" class="btn-secondary">+ Trigger</button>
+            <button id="addActionNodeBtn" type="button" class="btn-secondary">+ ERP/Wiki Aktion</button>
+            <button id="addConditionNodeBtn" type="button" class="btn-secondary">+ IF-Bedingung</button>
+            <button id="addApprovalNodeBtn" type="button" class="btn-secondary">+ Freigabe-Gate</button>
+            <button id="addOutputNodeBtn" type="button" class="btn-secondary">+ Ergebnis</button>
+            <button id="loadPresetGraphBtn" type="button" class="btn-secondary">Beispiel-Graph</button>
           </div>
-          <div class="step-adder">
-            <select id="wfActionSelect">
-              <option value="Erp.GetOpenInvoicesByDunningLevel">Erp.GetOpenInvoicesByDunningLevel</option>
-              <option value="Erp.GetCustomerSummary">Erp.GetCustomerSummary</option>
-              <option value="Erp.GetOrderFulfillmentStatus">Erp.GetOrderFulfillmentStatus</option>
-              <option value="Wiki.SearchProcessGuides">Wiki.SearchProcessGuides</option>
-            </select>
-            <input id="wfParamInput" type="text" placeholder="Parameter JSON, z. B. {&quot;minDunningLevel&quot;:&quot;2&quot;}" />
-            <button id="addStepBtn" type="button" class="btn-secondary">+ Schritt</button>
-          </div>
-          <ul id="wfStepsList" class="step-list"></ul>
-          <div class="actions">
-            <button id="saveWorkflowBtn" type="button" class="btn-secondary">Workflow speichern</button>
-            <button id="runWorkflowBtn" type="button" class="btn-primary">Deterministisch ausführen</button>
+          <div class="n8n-run-actions">
+            <button id="saveWorkflowBtn" type="button" class="btn-secondary">Graph speichern</button>
+            <button id="runWorkflowBtn" type="button" class="btn-primary">Graph ausführen</button>
           </div>
         </div>
-        <div class="card">
-          <h2>Generiertes Workflow-JSON &amp; Laufzeit-Ergebnis</h2>
-          <pre id="wfJsonPreview" class="output-box"></pre>
-          <h3>Ausführungsprotokoll</h3>
-          <pre id="wfRunOutput" class="output-box">Noch kein Workflow ausgeführt.</pre>
+
+        <p id="wfConnectHint" class="hint" role="status" aria-live="polite">
+          Ziehe Nodes frei auf dem Raster. Klicke auf einen Ausgangs-Port (out/true/false) und danach auf einen Eingangs-Port (in), um Verbindungen zu ziehen.
+        </p>
+
+        <div class="n8n-workspace">
+          <div id="wfCanvas" class="n8n-canvas" aria-label="n8n Workflow Node Canvas">
+            <svg id="wfEdgesSvg" class="n8n-edges-svg"></svg>
+            <div id="wfNodesLayer" class="n8n-nodes-layer"></div>
+          </div>
+
+          <aside id="wfNodeInspector" class="n8n-inspector">
+            <h3>Node-Inspektor</h3>
+            <p id="wfInspectorEmpty" class="hint">Klicke eine Node im Canvas an, um Eigenschaften zu bearbeiten.</p>
+            <div id="wfInspectorFields" class="hidden">
+              <div class="form-row">
+                <label for="nodeLabelInput">Titel / Label:</label>
+                <input id="nodeLabelInput" type="text" />
+              </div>
+              <div id="nodeActionGroup" class="form-row">
+                <label for="nodeActionSelect">Aktion (Whitelist):</label>
+                <select id="nodeActionSelect">
+                  <option value="Erp.GetOpenInvoicesByDunningLevel">Erp.GetOpenInvoicesByDunningLevel</option>
+                  <option value="Erp.GetCustomerSummary">Erp.GetCustomerSummary</option>
+                  <option value="Erp.GetOrderFulfillmentStatus">Erp.GetOrderFulfillmentStatus</option>
+                  <option value="Wiki.SearchProcessGuides">Wiki.SearchProcessGuides</option>
+                </select>
+              </div>
+              <div id="nodeParamsGroup" class="form-row">
+                <label for="nodeParamsInput">Parameter (JSON):</label>
+                <textarea id="nodeParamsInput" rows="3"></textarea>
+              </div>
+              <div id="nodeConditionGroup" class="form-row">
+                <label for="nodeConditionInput">Bedingung (Output enthält Text):</label>
+                <input id="nodeConditionInput" type="text" placeholder="z. B. KD-10002" />
+              </div>
+              <div class="actions">
+                <button id="applyNodePropsBtn" type="button" class="btn-primary">Übernehmen</button>
+                <button id="deleteSelectedNodeBtn" type="button" class="btn-secondary">Node löschen</button>
+              </div>
+            </div>
+
+            <h3>Verbindungen (Klick zum Löschen)</h3>
+            <ul id="wfEdgesList" class="item-list"></ul>
+          </aside>
+        </div>
+
+        <div class="grid-two n8n-bottom-panels">
+          <div>
+            <h3>Generiertes Graph-JSON</h3>
+            <pre id="wfJsonPreview" class="output-box"></pre>
+          </div>
+          <div>
+            <h3>Ausführungsprotokoll</h3>
+            <pre id="wfRunOutput" class="output-box">Noch kein Workflow-Graph ausgeführt.</pre>
+          </div>
         </div>
       </div>
     </section>
