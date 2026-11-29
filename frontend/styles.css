@@ -326,6 +326,8 @@ textarea {
 }
 
 .n8n-node-trigger { border-top: 4px solid var(--ok); }
+.n8n-node-sql_query { border-top: 4px solid #06b6d4; }
+.n8n-node-ai_step { border-top: 4px solid #ec4899; }
 .n8n-node-action { border-top: 4px solid var(--accent); }
 .n8n-node-condition { border-top: 4px solid var(--warn); }
 .n8n-node-approval { border-top: 4px solid var(--danger); }

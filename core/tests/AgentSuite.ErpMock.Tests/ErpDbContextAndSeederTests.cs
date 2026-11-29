@@ -32,12 +32,12 @@ public class ErpDbContextAndSeederTests : IDisposable
 
         Assert.Equal(6, await context.Customers.CountAsync());
         Assert.Equal(12, await context.CustomerAddresses.CountAsync());
-        Assert.Equal(12, await context.Products.CountAsync());
+        Assert.Equal(13, await context.Products.CountAsync());
         Assert.Equal(3, await context.CustomerPriceLists.CountAsync());
-        Assert.Equal(6, await context.Orders.CountAsync());
-        Assert.Equal(11, await context.OrderItems.CountAsync());
-        Assert.Equal(4, await context.DeliveryNotes.CountAsync());
-        Assert.Equal(8, await context.DeliveryNoteItems.CountAsync());
+        Assert.Equal(7, await context.Orders.CountAsync());
+        Assert.Equal(12, await context.OrderItems.CountAsync());
+        Assert.Equal(5, await context.DeliveryNotes.CountAsync());
+        Assert.Equal(9, await context.DeliveryNoteItems.CountAsync());
         Assert.Equal(5, await context.Invoices.CountAsync());
         Assert.Equal(10, await context.InvoiceItems.CountAsync());
         Assert.Equal(1, await context.CancellationInvoices.CountAsync());

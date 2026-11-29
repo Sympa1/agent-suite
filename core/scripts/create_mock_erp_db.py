@@ -294,6 +294,7 @@ def seed_mock_erp_db(db_path: Path) -> Dict[str, int]:
                     (10, "ART-1010", "Fachbuch GoBD & Belegarchivierung", "Praxisleitfaden für die kaufmännische Buchhaltung", 38.00, 7.00, 40, 1),
                     (11, "ART-1011", "Hubwagen Standard 2500 kg", "Gabelhubwagen mit Tandem-Polyurethanrollen", 410.00, 19.00, 9, 1),
                     (12, "ART-1012", "Altgerät-Adapterkabel Seriell RS232", "Auslaufartikel für Legacy-Scanner", 19.50, 19.00, 3, 0),
+                    (13, "ART-1013", "Arbeitsschuhe Rot S3", "Sicherheits-Arbeitsschuhe mit Stahlkappe, Farbe Rot", 89.00, 19.00, 24, 1),
                 ],
             )
 
@@ -325,6 +326,7 @@ def seed_mock_erp_db(db_path: Path) -> Dict[str, int]:
                     (4, "AU-2026-004", 4, "2026-10-20T11:00:00Z", "Completed", 1400.00, 1666.00),
                     (5, "AU-2026-005", 5, "2026-11-20T16:10:00Z", "Confirmed", 1360.00, 1618.40),
                     (6, "AU-2026-006", 6, "2026-11-26T08:45:00Z", "Draft", 198.00, 224.22),
+                    (7, "AU-2026-007", 1, "2026-11-18T10:00:00Z", "Completed", 178.00, 211.82),
                 ],
             )
 
@@ -346,6 +348,7 @@ def seed_mock_erp_db(db_path: Path) -> Dict[str, int]:
                     (9, 5, 7, 4, 340.00, 19.00, 1360.00),
                     (10, 6, 8, 2, 42.00, 19.00, 84.00),
                     (11, 6, 10, 3, 38.00, 7.00, 114.00),
+                    (12, 7, 13, 2, 89.00, 19.00, 178.00),
                 ],
             )
 
@@ -362,6 +365,7 @@ def seed_mock_erp_db(db_path: Path) -> Dict[str, int]:
                     (2, "LS-2026-002", 2, 2, 4, "2026-07-14T15:30:00Z", "DACHSER-4401928", "Delivered"),
                     (3, "LS-2026-003", 3, 3, 6, "2026-10-17T10:45:00Z", "DHL-992104431DE", "Delivered"),
                     (4, "LS-2026-004", 4, 4, 8, "2026-10-22T12:00:00Z", "SCHENKER-7712039", "Delivered"),
+                    (5, "LS-2026-005", 7, 1, 2, "2026-11-19T14:00:00Z", "DHL-551902311DE", "Delivered"),
                 ],
             )
 
@@ -380,6 +384,7 @@ def seed_mock_erp_db(db_path: Path) -> Dict[str, int]:
                     (6, 3, 6, 5, 10),
                     (7, 4, 7, 2, 1),
                     (8, 4, 8, 11, 2),
+                    (9, 5, 12, 13, 2),
                 ],
             )
 

@@ -166,6 +166,23 @@ def seed_wiki_db(db_path: Path) -> Dict[str, int]:
                         "2026-11-22T16:00:00Z",
                         "2026-11-22T16:00:00Z",
                     ),
+                    (
+                        7,
+                        "retourenfrist-und-gratis-rueckversand",
+                        "Retourenfrist und Regeln für Gratis-Rückversand",
+                        "Accounting",
+                        "Prüfregeln für Retouren innerhalb 30 Tagen und kostenlosen Rückversand ab 100 EUR Warenwert.",
+                        (
+                            "# Retourenfrist & Gratis-Rückversand\n\n"
+                            "1. **Retourenfrist:** Artikel dürfen innerhalb von **30 Tagen** ab `DeliveryDate` retourniert werden.\n"
+                            "2. **Gratis-Rückversand:** Der Rückversand ist kostenlos, sobald der Warenwert mindestens **100 EUR** beträgt oder ein Transportschaden vorliegt.\n"
+                            "3. **Label-Ausgabe:** Nach positiver Prüfung automatisch ein Retourenlabel über `Shipping.CreateReturnLabel` erzeugen."
+                        ),
+                        1,
+                        "Fibi (Buchhaltung)",
+                        "2026-11-25T09:00:00Z",
+                        "2026-11-25T09:00:00Z",
+                    ),
                 ],
             )
 

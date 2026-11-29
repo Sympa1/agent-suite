@@ -6,6 +6,21 @@
 
 ---
 
+## [2026-11-29 10:18] – SQL-Abfrage-Nodes, KI-Prüf-Nodes, Datenweitergabe & Retouren-Szenario („Rote Schuhe“)
+- **Durchgeführte Änderungen:**
+  - `SafeSqlQueryValidator.cs` & `DeterministicWorkflowRunner.cs`: Unterstützung für schreibgeschützte, per Whitelist und `@param` abgesicherte `sql_query`-Nodes, `ai_step`-Nodes sowie strukturierte Datenweitergabe zwischen Nodes (`{{prev.output}}`, `{{nodeId.feld}}`).
+  - `ShippingDummyMcpTools.cs`: Dummy-Tool `Shipping.CreateReturnLabel` ergänzt und in `Program.cs` gemeinsam mit SQL-/KI-Workflow-Handlern verdrahtet.
+  - Testdatenbanken erweitert: `ART-1013` („Arbeitsschuhe Rot S3“), Auftrag `AU-2026-007`, Lieferschein `LS-2026-005` in `mock_erp.db` (`ErpDbSeeder.cs` + `create_mock_erp_db.py`) sowie Artikel `retourenfrist-und-gratis-rueckversand` in `wiki.db` (`create_wiki_db.py`).
+  - Frontend (`index.html`, `styles.css`, `app.js`): Node-Typen `+ SQL-Abfrage` und `+ KI-Prüfung`, SQL-/Prompt-Editoren im Inspektor sowie Ein-Klick-Preset **„Szenario: Rote Schuhe Retoure“** eingebaut.
+  - Tests (`Phase2ArchitectureTests.cs`, `test_ui_ux.py`, `test_e2e_pipeline.py`, `test_mock_erp_db.py`, `test_wiki_db.py`) und Doku aktualisiert.
+- **Architekturentscheidungen (Warum):**
+  - `SafeSqlQueryValidator` verhindert jede DDL/DML-Manipulation (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `PRAGMA`, `;`, Kommentare) und bindet alle Werte über echte `SqliteParameter` (`@param`), sodass Nutzer pro Node flexible SQL-Abfragen ohne SQL-Injection-Risiko formulieren können.
+- **Verifikation:** `mock_erp.db` & `wiki.db` neu erzeugt; `core/tests` (2), `wiki/tests` (1), `frontend/tests` (2), `tests/e2e` (4), `check_downloads.py` und `check_harness.py` alle **PASSED**.
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/n8n-workflow-builder` in `dev` mergen und auf `origin/dev` pushen.
+
+---
+
 ## [2026-11-29 09:00] – n8n-artiger Node-Graph Workflow-Builder (`frontend/` & `DeterministicWorkflowRunner`)
 - **Durchgeführte Änderungen:**
   - `DeterministicWorkflowRunner.cs`: Abwärtskompatibel erweitert um n8n-artige Workflow-Graphen (`nodes`/`edges`) mit `trigger`, `action`, `condition` (`true`/`false`-Routing), `approval` (Human-in-the-Loop-Pause), `output` sowie hartem Zyklus- und Schrittlimit (`MaxGraphSteps = 50`).

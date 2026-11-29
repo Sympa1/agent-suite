@@ -132,7 +132,8 @@ public static class ErpDbSeeder
             new() { Sku = "ART-1009", Name = "Wartungspaket ERP-Hardware Vor-Ort", Description = "Jährliche Kalibrierung und Reinigung pro Standort", UnitPrice = 450.00m, TaxRate = 19.00m, StockQuantity = 999, IsActive = true },
             new() { Sku = "ART-1010", Name = "Fachbuch GoBD & Belegarchivierung", Description = "Praxisleitfaden für die kaufmännische Buchhaltung", UnitPrice = 38.00m, TaxRate = 7.00m, StockQuantity = 40, IsActive = true },
             new() { Sku = "ART-1011", Name = "Hubwagen Standard 2500 kg", Description = "Gabelhubwagen mit Tandem-Polyurethanrollen", UnitPrice = 410.00m, TaxRate = 19.00m, StockQuantity = 9, IsActive = true },
-            new() { Sku = "ART-1012", Name = "Altgerät-Adapterkabel Seriell RS232", Description = "Auslaufartikel für Legacy-Scanner", UnitPrice = 19.50m, TaxRate = 19.00m, StockQuantity = 3, IsActive = false }
+            new() { Sku = "ART-1012", Name = "Altgerät-Adapterkabel Seriell RS232", Description = "Auslaufartikel für Legacy-Scanner", UnitPrice = 19.50m, TaxRate = 19.00m, StockQuantity = 3, IsActive = false },
+            new() { Sku = "ART-1013", Name = "Arbeitsschuhe Rot S3", Description = "Sicherheits-Arbeitsschuhe mit Stahlkappe, Farbe Rot", UnitPrice = 89.00m, TaxRate = 19.00m, StockQuantity = 24, IsActive = true }
         };
         context.Products.AddRange(products);
         await context.SaveChangesAsync(cancellationToken);
@@ -208,7 +209,17 @@ public static class ErpDbSeeder
             TotalNet = 198.00m,
             TotalGross = 224.22m
         };
-        context.Orders.AddRange(order1, order2, order3, order4, order5, order6);
+        // Auftrag 7 (KD-10001 Musterbau): Retouren-Szenario "Arbeitsschuhe Rot S3"
+        var order7 = new Order
+        {
+            OrderNumber = "AU-2026-007",
+            CustomerId = customers[0].Id,
+            OrderDate = new DateTime(2026, 11, 18, 10, 00, 00, DateTimeKind.Utc),
+            Status = OrderStatus.Completed,
+            TotalNet = 178.00m,
+            TotalGross = 211.82m
+        };
+        context.Orders.AddRange(order1, order2, order3, order4, order5, order6, order7);
         await context.SaveChangesAsync(cancellationToken);
 
         var oi1a = new OrderItem { OrderId = order1.Id, ProductId = products[0].Id, Quantity = 4, UnitPrice = 225.00m, TaxRate = 19.00m, LineTotalNet = 900.00m };
@@ -227,8 +238,9 @@ public static class ErpDbSeeder
 
         var oi6a = new OrderItem { OrderId = order6.Id, ProductId = products[7].Id, Quantity = 2, UnitPrice = 42.00m, TaxRate = 19.00m, LineTotalNet = 84.00m };
         var oi6b = new OrderItem { OrderId = order6.Id, ProductId = products[9].Id, Quantity = 3, UnitPrice = 38.00m, TaxRate = 7.00m, LineTotalNet = 114.00m };
+        var oi7a = new OrderItem { OrderId = order7.Id, ProductId = products[12].Id, Quantity = 2, UnitPrice = 89.00m, TaxRate = 19.00m, LineTotalNet = 178.00m };
 
-        context.OrderItems.AddRange(oi1a, oi1b, oi2a, oi2b, oi3a, oi3b, oi4a, oi4b, oi5a, oi6a, oi6b);
+        context.OrderItems.AddRange(oi1a, oi1b, oi2a, oi2b, oi3a, oi3b, oi4a, oi4b, oi5a, oi6a, oi6b, oi7a);
         await context.SaveChangesAsync(cancellationToken);
 
         // 6. Lieferscheine & Lieferscheinpositionen
@@ -272,7 +284,17 @@ public static class ErpDbSeeder
             TrackingNumber = "SCHENKER-7712039",
             Status = DeliveryNoteStatus.Delivered
         };
-        context.DeliveryNotes.AddRange(dn1, dn2, dn3, dn4);
+        var dn5 = new DeliveryNote
+        {
+            DeliveryNoteNumber = "LS-2026-005",
+            OrderId = order7.Id,
+            CustomerId = customers[0].Id,
+            ShippingAddressId = addresses[1].Id,
+            DeliveryDate = new DateTime(2026, 11, 19, 14, 00, 00, DateTimeKind.Utc),
+            TrackingNumber = "DHL-551902311DE",
+            Status = DeliveryNoteStatus.Delivered
+        };
+        context.DeliveryNotes.AddRange(dn1, dn2, dn3, dn4, dn5);
         await context.SaveChangesAsync(cancellationToken);
 
         var dni1a = new DeliveryNoteItem { DeliveryNoteId = dn1.Id, OrderItemId = oi1a.Id, ProductId = products[0].Id, DeliveredQuantity = 4 };
@@ -287,8 +309,9 @@ public static class ErpDbSeeder
 
         var dni4a = new DeliveryNoteItem { DeliveryNoteId = dn4.Id, OrderItemId = oi4a.Id, ProductId = products[1].Id, DeliveredQuantity = 1 };
         var dni4b = new DeliveryNoteItem { DeliveryNoteId = dn4.Id, OrderItemId = oi4b.Id, ProductId = products[10].Id, DeliveredQuantity = 2 };
+        var dni5a = new DeliveryNoteItem { DeliveryNoteId = dn5.Id, OrderItemId = oi7a.Id, ProductId = products[12].Id, DeliveredQuantity = 2 };
 
-        context.DeliveryNoteItems.AddRange(dni1a, dni1b, dni2a, dni2b, dni3a, dni3b, dni4a, dni4b);
+        context.DeliveryNoteItems.AddRange(dni1a, dni1b, dni2a, dni2b, dni3a, dni3b, dni4a, dni4b, dni5a);
         await context.SaveChangesAsync(cancellationToken);
 
         // 7. Rechnungen & Rechnungspositionen

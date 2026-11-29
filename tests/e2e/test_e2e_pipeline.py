@@ -154,6 +154,61 @@ class EndToEndPipelineTests(unittest.TestCase):
             conn_erp.close()
             conn_wiki.close()
 
+    def test_red_shoes_return_sql_to_ai_to_label_e2e(self) -> None:
+        """E2E-Test für das Kundenanruf-Szenario 'Rote Schuhe retournieren' über alle 3 DB-Domänen."""
+        repo_root = Path(__file__).resolve().parents[2]
+        erp_db = repo_root / "core" / "data" / "mock_erp.db"
+        wiki_db = repo_root / "wiki" / "data" / "wiki.db"
+
+        conn_erp = sqlite3.connect(erp_db)
+        conn_wiki = sqlite3.connect(wiki_db)
+        try:
+            # Node 2 (SQL): Kunde Musterbau GmbH finden
+            customer_row = conn_erp.execute(
+                "SELECT Id, CustomerNumber, CompanyName FROM Customers WHERE CompanyName LIKE ?",
+                ("%Musterbau%",),
+            ).fetchone()
+            self.assertIsNotNone(customer_row)
+            iBuffyCustomerId, sBuffyCustNo, _ = customer_row
+
+            # Node 3 (SQL): Bestellungen & rote Schuhe filtern
+            item_row = conn_erp.execute(
+                """
+                SELECT o.OrderNumber, p.Name, oi.LineTotalNet, dn.DeliveryDate
+                FROM Orders o
+                JOIN OrderItems oi ON oi.OrderId = o.Id
+                JOIN Products p ON p.Id = oi.ProductId
+                JOIN DeliveryNotes dn ON dn.OrderId = o.Id
+                WHERE o.CustomerId = ? AND p.Name LIKE ?
+                """,
+                (iBuffyCustomerId, "%Rot%"),
+            ).fetchone()
+            self.assertIsNotNone(item_row)
+            sBuffyOrderNo, sBuffyProduct, line_net, sBuffyDeliveryDate = item_row
+            self.assertEqual("AU-2026-007", sBuffyOrderNo)
+            self.assertIn("Rot", sBuffyProduct)
+            self.assertGreaterEqual(float(line_net), 100.0)
+            self.assertTrue(sBuffyDeliveryDate.startswith("2026-11-19"))
+
+            # Node 4 (KI + Wiki-Regeln): Retourenfrist 30 Tage & Gratis-Rückversand >= 100 EUR
+            sBuffyWikiContent = conn_wiki.execute(
+                "SELECT content_markdown FROM knowledge_wikiarticle WHERE slug = 'retourenfrist-und-gratis-rueckversand'"
+            ).fetchone()[0]
+            self.assertIn("30 Tagen", sBuffyWikiContent)
+            self.assertIn("100 EUR", sBuffyWikiContent)
+
+            # Node 6 (Dummy-Label): Rückversand kostenlos erzeugen
+            label_payload = {
+                "customerNumber": sBuffyCustNo,
+                "orderNumber": sBuffyOrderNo,
+                "productName": sBuffyProduct,
+                "freeReturnShipping": float(line_net) >= 100.0,
+            }
+            self.assertTrue(label_payload["freeReturnShipping"])
+        finally:
+            conn_erp.close()
+            conn_wiki.close()
+
 
 if __name__ == "__main__":
     unittest.main()

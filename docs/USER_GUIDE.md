@@ -35,11 +35,12 @@ flowchart LR
 2. Nutzen Sie einen der **Schnelltest-Buttons** (z. B. *KD-10002 Mahnstufe 3* oder *KD-10005 Untrusted-Test*) oder geben Sie Ihre eigene Frage ein.
 3. Klicken Sie auf **Per SSE senden** (laufende Textausgabe) oder **Als A2A-Task (`/a2a`)**.
 
-### B) n8n-artiger Node-Graph Workflow-Builder
+### B) n8n-artiger Node-Graph Workflow-Builder (inkl. SQL-Abfragen & KI-Prüfung)
 - Im Tab **Visueller Workflow-Builder** gestalten Sie Abläufe frei auf einem Raster-Canvas:
-  1. **Nodes hinzufügen:** Über `+ Trigger`, `+ ERP/Wiki Aktion`, `+ IF-Bedingung` (`true`/`false`), `+ Freigabe-Gate` oder `+ Ergebnis` – oder direkt den **Beispiel-Graph** laden.
-  2. **Verschieben & Verbinden:** Nodes frei per Maus ziehen; zum Verknüpfen erst einen Ausgangs-Port (`out` / `true` / `false`) und anschließend den `in`-Port der Ziel-Node anklicken.
-  3. **Inspektor & Ausführen:** Rechts Eigenschaften bearbeiten (`Übernehmen`) und mit **Graph ausführen** deterministisch starten (durchlaufene Nodes leuchten grün).
+  1. **Nodes hinzufügen:** Über `+ Trigger`, `+ SQL-Abfrage` (sichere Read-Only `SELECT`-Abfrage pro Node mit `@param` und `{{nodeId.feld}}`), `+ KI-Prüfung` (bewertet Vor-Node-Daten gegen das Wiki), `+ ERP/Wiki Aktion` (inkl. `Shipping.CreateReturnLabel`), `+ IF-Bedingung` (`true`/`false`), `+ Freigabe-Gate` oder `+ Ergebnis`.
+  2. **Fertige Szenarien testen:** Klicken Sie auf **Szenario: Rote Schuhe Retoure**, um den kompletten Fall (`Kunde finden` $\rightarrow$ `SQL: Rote Schuhe filtern` $\rightarrow$ `KI: Retourenfrist & Gratis-Versand` $\rightarrow$ `IF` $\rightarrow$ `Dummy-Retourenlabel`) sofort durchzuspielen.
+  3. **Verschieben & Verbinden:** Nodes frei per Maus ziehen; zum Verknüpfen erst einen Ausgangs-Port (`out` / `true` / `false`) und anschließend den `in`-Port der Ziel-Node anklicken.
+  4. **Inspektor & Ausführen:** Rechts SQL-Abfrage, KI-Auftrag, Parameter-JSON (`{{n2.CustomerId}}`) oder Bedingung bearbeiten und mit **Graph ausführen** deterministisch starten.
 
 ### C) Freigaben & Security-Harness (Schutz vor Fehlbuchungen)
 ```mermaid

@@ -6,6 +6,80 @@
  * und REST mit dem C#-Orchestrator; fällt bei Offline-Betrieb sauber in den Demo-Modus zurück.
  */
 
+function createShoesReturnGraph() {
+  return {
+    nodes: [
+      {
+        id: "n1",
+        type: "trigger",
+        label: "Kundenanruf: Rote Schuhe Retoure",
+        parameters: { customer: "Musterbau", productQuery: "Schuhe Rot" },
+        x: 20,
+        y: 145
+      },
+      {
+        id: "n2",
+        type: "sql_query",
+        label: "SQL: Kunde & Bestellungen",
+        sqlQuery: "SELECT c.Id AS CustomerId, c.CustomerNumber, o.OrderNumber FROM Customers c JOIN Orders o ON o.CustomerId = c.Id WHERE c.CompanyName LIKE @customer",
+        parameters: { customer: "%{{n1.customer}}%" },
+        x: 230,
+        y: 145
+      },
+      {
+        id: "n3",
+        type: "sql_query",
+        label: "SQL: Artikel 'Rote Schuhe' filtern",
+        sqlQuery: "SELECT o.OrderNumber, p.Name, oi.LineTotalNet, dn.DeliveryDate FROM Orders o JOIN OrderItems oi ON oi.OrderId = o.Id JOIN Products p ON p.Id = oi.ProductId JOIN DeliveryNotes dn ON dn.OrderId = o.Id WHERE o.CustomerId = @customerId AND p.Name LIKE @product",
+        parameters: { customerId: "{{n2.CustomerId}}", product: "%Rot%" },
+        x: 445,
+        y: 145
+      },
+      {
+        id: "n4",
+        type: "ai_step",
+        label: "KI: Retourenfrist & Gratis-Versand",
+        promptTemplate: "Prüfe Retourenfrist (30 Tage) & Gratis-Rückversand (>=100 EUR) gegen Wiki für: {{prev.output}}",
+        x: 660,
+        y: 145
+      },
+      {
+        id: "n5",
+        type: "condition",
+        label: "IF Retoure erlaubt?",
+        conditionContains: "\"eligible\":true",
+        x: 875,
+        y: 145
+      },
+      {
+        id: "n6",
+        type: "action",
+        label: "Dummy-Retourenlabel erzeugen",
+        action: "Shipping.CreateReturnLabel",
+        parameters: { customerNumber: "{{n2.CustomerNumber}}", orderNumber: "{{n3.OrderNumber}}", productName: "Arbeitsschuhe Rot S3", freeReturnShipping: "true" },
+        x: 1090,
+        y: 65
+      },
+      {
+        id: "n7",
+        type: "output",
+        label: "Ergebnis / Rückmeldung",
+        x: 1090,
+        y: 250
+      }
+    ],
+    edges: [
+      { id: "e1", sourceNodeId: "n1", sourcePort: "out", targetNodeId: "n2" },
+      { id: "e2", sourceNodeId: "n2", sourcePort: "out", targetNodeId: "n3" },
+      { id: "e3", sourceNodeId: "n3", sourcePort: "out", targetNodeId: "n4" },
+      { id: "e4", sourceNodeId: "n4", sourcePort: "out", targetNodeId: "n5" },
+      { id: "e5", sourceNodeId: "n5", sourcePort: "true", targetNodeId: "n6" },
+      { id: "e6", sourceNodeId: "n5", sourcePort: "false", targetNodeId: "n7" },
+      { id: "e7", sourceNodeId: "n6", sourcePort: "out", targetNodeId: "n7" }
+    ]
+  };
+}
+
 function createDefaultWorkflowGraph() {
   return {
     nodes: [
@@ -311,11 +385,21 @@ function renderNodeInspector() {
   fieldsBox.classList.remove("hidden");
   document.getElementById("nodeLabelInput").value = node.label || "";
   document.getElementById("nodeActionGroup").classList.toggle("hidden", node.type !== "action");
-  document.getElementById("nodeParamsGroup").classList.toggle("hidden", node.type !== "action");
+  document.getElementById("nodeSqlGroup").classList.toggle("hidden", node.type !== "sql_query");
+  document.getElementById("nodePromptGroup").classList.toggle("hidden", node.type !== "ai_step");
+  document.getElementById("nodeParamsGroup").classList.toggle("hidden", !["action", "sql_query", "trigger"].includes(node.type));
   document.getElementById("nodeConditionGroup").classList.toggle("hidden", node.type !== "condition");
 
   if (node.type === "action") {
     document.getElementById("nodeActionSelect").value = node.action || "Erp.GetOpenInvoicesByDunningLevel";
+  }
+  if (node.type === "sql_query") {
+    document.getElementById("nodeSqlInput").value = node.sqlQuery || "";
+  }
+  if (node.type === "ai_step") {
+    document.getElementById("nodePromptInput").value = node.promptTemplate || "";
+  }
+  if (["action", "sql_query", "trigger"].includes(node.type)) {
     document.getElementById("nodeParamsInput").value = JSON.stringify(node.parameters || {}, null, 2);
   }
   if (node.type === "condition") {
@@ -357,6 +441,10 @@ function renderWorkflowBuilder() {
     sub.className = "n8n-node-sub";
     if (node.type === "action") {
       sub.textContent = node.action || "";
+    } else if (node.type === "sql_query") {
+      sub.textContent = "SELECT ... (Read-Only)";
+    } else if (node.type === "ai_step") {
+      sub.textContent = "KI + Wiki-Regeln";
     } else if (node.type === "condition") {
       sub.textContent = `enthält: "${node.conditionContains || ""}"`;
     } else {
@@ -486,6 +574,8 @@ function addNodeToGraph(nodeType) {
     id: sBuffyId,
     type: nodeType,
     label: nodeType === "trigger" ? "Neuer Trigger"
+      : nodeType === "sql_query" ? "Neue SQL-Abfrage"
+      : nodeType === "ai_step" ? "KI-Regelprüfung"
       : nodeType === "condition" ? "IF-Prüfung"
       : nodeType === "approval" ? "Freigabe-Gate"
       : nodeType === "output" ? "Ausgabe"
@@ -496,6 +586,13 @@ function addNodeToGraph(nodeType) {
   if (nodeType === "action") {
     newNode.action = "Erp.GetCustomerSummary";
     newNode.parameters = { customerNumber: "KD-10002" };
+  }
+  if (nodeType === "sql_query") {
+    newNode.sqlQuery = "SELECT Id, CustomerNumber, CompanyName FROM Customers WHERE CompanyName LIKE @query";
+    newNode.parameters = { query: "%Musterbau%" };
+  }
+  if (nodeType === "ai_step") {
+    newNode.promptTemplate = "Prüfe Retourenfrist und Gratis-Rückversand gegen Wiki für: {{prev.output}}";
   }
   if (nodeType === "condition") {
     newNode.conditionContains = "KD-10002";
@@ -514,7 +611,7 @@ function applySelectedNodeProps() {
   }
 
   node.label = document.getElementById("nodeLabelInput").value.trim() || node.label;
-  if (node.type === "action") {
+  if (["action", "sql_query", "trigger"].includes(node.type)) {
     const rawParams = document.getElementById("nodeParamsInput").value.trim();
     try {
       node.parameters = rawParams ? JSON.parse(rawParams) : {};
@@ -522,7 +619,15 @@ function applySelectedNodeProps() {
       output.textContent = "Fehler: Ungültiges Parameter-JSON in den Node-Eigenschaften.";
       return;
     }
+  }
+  if (node.type === "action") {
     node.action = document.getElementById("nodeActionSelect").value;
+  }
+  if (node.type === "sql_query") {
+    node.sqlQuery = document.getElementById("nodeSqlInput").value.trim();
+  }
+  if (node.type === "ai_step") {
+    node.promptTemplate = document.getElementById("nodePromptInput").value.trim();
   }
   if (node.type === "condition") {
     node.conditionContains = document.getElementById("nodeConditionInput").value.trim();
@@ -563,12 +668,45 @@ function simulateOfflineGraphExecution(wfKey) {
 
     let sBuffyPort = "out";
     if (current.type === "trigger") {
-      results.push({ StepId: current.id, Action: "Trigger", Succeeded: true, Output: current.label });
+      sBuffyLastOutput = JSON.stringify(current.parameters || { label: current.label });
+      results.push({ StepId: current.id, Action: "Trigger", Succeeded: true, Output: sBuffyLastOutput });
+    } else if (current.type === "sql_query") {
+      const sBuffySql = (current.sqlQuery || "").trim();
+      if (!sBuffySql.toUpperCase().startsWith("SELECT ")) {
+        results.push({ StepId: current.id, Action: "SqlQuery", Succeeded: false, Output: "Nur schreibgeschützte SELECT-Abfragen erlaubt." });
+        return { WorkflowKey: wfKey, Succeeded: false, StepResults: results };
+      }
+      if (sBuffySql.includes("OrderItems") || sBuffySql.includes("Products")) {
+        sBuffyLastOutput = JSON.stringify([{ OrderNumber: "AU-2026-007", Name: "Arbeitsschuhe Rot S3", LineTotalNet: 178.00, DeliveryDate: "2026-11-19T14:00:00Z" }]);
+      } else {
+        sBuffyLastOutput = JSON.stringify([{ CustomerId: 1, CustomerNumber: "KD-10001", CompanyName: "Musterbau GmbH", OrderNumber: "AU-2026-007" }]);
+      }
+      results.push({ StepId: current.id, Action: "SqlQuery", Succeeded: true, Output: sBuffyLastOutput });
+    } else if (current.type === "ai_step") {
+      const eligible = sBuffyLastOutput.includes("Arbeitsschuhe Rot");
+      sBuffyLastOutput = JSON.stringify({
+        eligible,
+        freeReturnShipping: eligible,
+        wikiPolicyApplied: "retourenfrist-und-gratis-rueckversand",
+        reasoning: eligible
+          ? "Lieferung vor 10 Tagen (< 30 Tage Frist) & Warenwert 178,00 EUR (>= 100 EUR -> Gratis-Rückversand)."
+          : "Keine passende Position gefunden."
+      });
+      results.push({ StepId: current.id, Action: "AiStep", Succeeded: true, Output: sBuffyLastOutput });
     } else if (current.type === "action") {
       if (current.action === "Erp.GetOpenInvoicesByDunningLevel") {
         sBuffyLastOutput = "KD-10002 | RE-2026-002 | Mahnstufe 3 | offen 2475.00 EUR";
       } else if (current.action === "Wiki.SearchProcessGuides") {
         sBuffyLastOutput = "Wiki-Guide: mahnwesen-stufen-und-liefersperre (Mahnstufe 3 -> Liefersperre)";
+      } else if (current.action === "Shipping.CreateReturnLabel") {
+        sBuffyLastOutput = JSON.stringify({
+          success: true,
+          isDummy: true,
+          labelId: "RET-2026-4091",
+          carrier: "DHL Retoure",
+          trackingNumber: "DHL-RET-2026-4091",
+          freeReturnShipping: true
+        });
       } else {
         sBuffyLastOutput = `${current.action} ausgeführt`;
       }
@@ -861,12 +999,24 @@ function initEventBindings() {
   });
 
   document.getElementById("addTriggerNodeBtn").addEventListener("click", () => addNodeToGraph("trigger"));
+  document.getElementById("addSqlNodeBtn").addEventListener("click", () => addNodeToGraph("sql_query"));
+  document.getElementById("addAiNodeBtn").addEventListener("click", () => addNodeToGraph("ai_step"));
   document.getElementById("addActionNodeBtn").addEventListener("click", () => addNodeToGraph("action"));
   document.getElementById("addConditionNodeBtn").addEventListener("click", () => addNodeToGraph("condition"));
   document.getElementById("addApprovalNodeBtn").addEventListener("click", () => addNodeToGraph("approval"));
   document.getElementById("addOutputNodeBtn").addEventListener("click", () => addNodeToGraph("output"));
   document.getElementById("loadPresetGraphBtn").addEventListener("click", () => {
+    document.getElementById("wfKeyInput").value = "dunning-escalation-check";
+    document.getElementById("wfNameInput").value = "Mahnstufen- & Liefersperren-Graph";
     state.workflowGraph = createDefaultWorkflowGraph();
+    state.selectedNodeId = "n2";
+    state.executedNodeIds.clear();
+    renderWorkflowBuilder();
+  });
+  document.getElementById("loadShoesPresetBtn").addEventListener("click", () => {
+    document.getElementById("wfKeyInput").value = "return-red-shoes";
+    document.getElementById("wfNameInput").value = "Retoure Rote Schuhe (SQL -> KI -> Label)";
+    state.workflowGraph = createShoesReturnGraph();
     state.selectedNodeId = "n2";
     state.executedNodeIds.clear();
     renderWorkflowBuilder();

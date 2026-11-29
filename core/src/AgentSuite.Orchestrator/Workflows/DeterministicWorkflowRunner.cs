@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace AgentSuite.Orchestrator.Workflows;
 
@@ -12,7 +13,8 @@ public sealed record WorkflowStepDefinition(
 );
 
 /// <summary>
-/// Repräsentiert einen Knoten (Node) in einem n8n-artigen Workflow-Graphen.
+/// Repräsentiert einen Knoten (Node) in einem n8n-artigen Workflow-Graphen inklusive
+/// optionaler SQL-Abfrage (<c>sql_query</c>) oder KI-Auswertung (<c>ai_step</c>).
 /// </summary>
 public sealed record WorkflowNodeDefinition(
     string Id,
@@ -21,6 +23,8 @@ public sealed record WorkflowNodeDefinition(
     string? Action = null,
     Dictionary<string, string>? Parameters = null,
     string? ConditionContains = null,
+    string? SqlQuery = null,
+    string? PromptTemplate = null,
     double X = 0,
     double Y = 0
 );
@@ -57,11 +61,11 @@ public sealed record WorkflowStepResult(
 );
 
 /// <summary>
-/// Führt sowohl lineare Schrittlisten als auch n8n-artige Node-Graph-Workflows deterministisch
-/// über eine explizit registrierte Handler-Tabelle aus.
+/// Führt lineare Schrittlisten sowie n8n-artige Node-Graph-Workflows deterministisch aus
+/// und reicht strukturierte Node-Ergebnisse (<c>{{prev.*}}</c>, <c>{{nodeId.*}}</c>) weiter.
 /// Warum: Vermeidet unsichere Reflection sowie dynamische Code-Ausführung (<c>eval</c>) gemäß AGENTS.md.
 /// </summary>
-public sealed class DeterministicWorkflowRunner
+public sealed partial class DeterministicWorkflowRunner
 {
     private const int MaxGraphSteps = 50;
 
@@ -70,8 +74,14 @@ public sealed class DeterministicWorkflowRunner
         PropertyNameCaseInsensitive = true
     };
 
+    [GeneratedRegex(@"\{\{([A-Za-z0-9_.\-]+)\}\}")]
+    private static partial Regex TemplateVariableRegex();
+
     private readonly Dictionary<string, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>>> _handlers =
         new(StringComparer.OrdinalIgnoreCase);
+
+    private Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<string>>? _sqlQueryHandler;
+    private Func<string, string, CancellationToken, Task<string>>? _aiStepHandler;
 
     /// <summary>
     /// Registriert eine sichere, typisierte Aktion unter ihrem eindeutigen Aktionsnamen.
@@ -87,6 +97,25 @@ public sealed class DeterministicWorkflowRunner
 
         ArgumentNullException.ThrowIfNull(handler);
         _handlers[actionName.Trim()] = handler;
+    }
+
+    /// <summary>
+    /// Registriert den Handler für validierte schreibgeschützte <c>sql_query</c>-Nodes.
+    /// </summary>
+    public void RegisterSqlQueryHandler(
+        Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        _sqlQueryHandler = handler;
+    }
+
+    /// <summary>
+    /// Registriert den Handler für <c>ai_step</c>-Nodes (KI-Prüfung auf Basis der Vor-Node-Daten).
+    /// </summary>
+    public void RegisterAiStepHandler(Func<string, string, CancellationToken, Task<string>> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        _aiStepHandler = handler;
     }
 
     /// <summary>
@@ -168,6 +197,7 @@ public sealed class DeterministicWorkflowRunner
 
         var results = new List<WorkflowStepResult>();
         var visitedCount = new Dictionary<string, int>(StringComparer.Ordinal);
+        var nodeOutputs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string sBuffyLastOutput = string.Empty;
         int iBuffySteps = 0;
 
@@ -198,11 +228,47 @@ public sealed class DeterministicWorkflowRunner
 
             string sBuffyPortToFollow = "out";
             string sBuffyNodeType = currentNode.Type.ToLowerInvariant();
+            Dictionary<string, string> resolvedParams = ResolveParameters(currentNode.Parameters, nodeOutputs, sBuffyLastOutput);
 
             switch (sBuffyNodeType)
             {
                 case "trigger":
-                    results.Add(new WorkflowStepResult(currentNode.Id, "Trigger", true, $"Gestartet: {currentNode.Label}"));
+                    sBuffyLastOutput = resolvedParams.Count > 0
+                        ? JsonSerializer.Serialize(resolvedParams)
+                        : currentNode.Label;
+                    nodeOutputs[currentNode.Id] = sBuffyLastOutput;
+                    results.Add(new WorkflowStepResult(currentNode.Id, "Trigger", true, sBuffyLastOutput));
+                    break;
+
+                case "sql_query":
+                    if (!SafeSqlQueryValidator.TryValidateReadOnlySelect(currentNode.SqlQuery, out string sBuffySafeSql, out string sBuffySqlError))
+                    {
+                        results.Add(new WorkflowStepResult(currentNode.Id, "SqlQuery", false, sBuffySqlError));
+                        return new WorkflowExecutionResult(workflowKey, false, results);
+                    }
+
+                    if (_sqlQueryHandler is null)
+                    {
+                        results.Add(new WorkflowStepResult(currentNode.Id, "SqlQuery", false, "Kein SQL-Abfrage-Handler registriert."));
+                        return new WorkflowExecutionResult(workflowKey, false, results);
+                    }
+
+                    sBuffyLastOutput = await _sqlQueryHandler(sBuffySafeSql, resolvedParams, cancellationToken);
+                    nodeOutputs[currentNode.Id] = sBuffyLastOutput;
+                    results.Add(new WorkflowStepResult(currentNode.Id, "SqlQuery", true, sBuffyLastOutput));
+                    break;
+
+                case "ai_step":
+                    string sBuffyPrompt = ResolveTemplate(currentNode.PromptTemplate ?? currentNode.Label, nodeOutputs, sBuffyLastOutput);
+                    if (_aiStepHandler is null)
+                    {
+                        results.Add(new WorkflowStepResult(currentNode.Id, "AiStep", false, "Kein KI-Auswertungs-Handler registriert."));
+                        return new WorkflowExecutionResult(workflowKey, false, results);
+                    }
+
+                    sBuffyLastOutput = await _aiStepHandler(sBuffyPrompt, sBuffyLastOutput, cancellationToken);
+                    nodeOutputs[currentNode.Id] = sBuffyLastOutput;
+                    results.Add(new WorkflowStepResult(currentNode.Id, "AiStep", true, sBuffyLastOutput));
                     break;
 
                 case "action":
@@ -217,10 +283,8 @@ public sealed class DeterministicWorkflowRunner
                         return new WorkflowExecutionResult(workflowKey, false, results);
                     }
 
-                    IReadOnlyDictionary<string, string> nodeParams = currentNode.Parameters is not null
-                        ? currentNode.Parameters
-                        : new Dictionary<string, string>();
-                    sBuffyLastOutput = await handler(nodeParams, cancellationToken);
+                    sBuffyLastOutput = await handler(resolvedParams, cancellationToken);
+                    nodeOutputs[currentNode.Id] = sBuffyLastOutput;
                     results.Add(new WorkflowStepResult(currentNode.Id, sBuffyAction, true, sBuffyLastOutput));
                     break;
 
@@ -229,6 +293,7 @@ public sealed class DeterministicWorkflowRunner
                     bool conditionMatched = !string.IsNullOrEmpty(sBuffyNeedle)
                         && sBuffyLastOutput.Contains(sBuffyNeedle, StringComparison.OrdinalIgnoreCase);
                     sBuffyPortToFollow = conditionMatched ? "true" : "false";
+                    nodeOutputs[currentNode.Id] = sBuffyPortToFollow;
                     results.Add(new WorkflowStepResult(
                         currentNode.Id,
                         $"IF({sBuffyNeedle})",
@@ -266,5 +331,88 @@ public sealed class DeterministicWorkflowRunner
         }
 
         return new WorkflowExecutionResult(workflowKey, true, results);
+    }
+
+    private static Dictionary<string, string> ResolveParameters(
+        Dictionary<string, string>? rawParams,
+        IReadOnlyDictionary<string, string> nodeOutputs,
+        string lastOutput)
+    {
+        var resolved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (rawParams is null)
+        {
+            return resolved;
+        }
+
+        foreach (var kvp in rawParams)
+        {
+            resolved[kvp.Key] = ResolveTemplate(kvp.Value, nodeOutputs, lastOutput);
+        }
+        return resolved;
+    }
+
+    private static string ResolveTemplate(
+        string template,
+        IReadOnlyDictionary<string, string> nodeOutputs,
+        string lastOutput)
+    {
+        if (string.IsNullOrEmpty(template))
+        {
+            return string.Empty;
+        }
+
+        return TemplateVariableRegex().Replace(template, match =>
+        {
+            string sBuffyExpr = match.Groups[1].Value;
+            if (sBuffyExpr.Equals("prev.output", StringComparison.OrdinalIgnoreCase))
+            {
+                return lastOutput;
+            }
+
+            string[] parts = sBuffyExpr.Split('.', 2);
+            if (parts.Length == 2 && nodeOutputs.TryGetValue(parts[0], out string? nodeJson))
+            {
+                if (TryExtractJsonField(nodeJson, parts[1], out string sBuffyFieldValue))
+                {
+                    return sBuffyFieldValue;
+                }
+            }
+
+            return match.Value;
+        });
+    }
+
+    private static bool TryExtractJsonField(string rawJson, string fieldName, out string value)
+    {
+        value = string.Empty;
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(rawJson);
+            JsonElement target = doc.RootElement;
+            if (target.ValueKind == JsonValueKind.Array && target.GetArrayLength() > 0)
+            {
+                target = target[0];
+            }
+
+            if (target.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty prop in target.EnumerateObject())
+                {
+                    if (prop.Name.Equals(fieldName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        value = prop.Value.ValueKind == JsonValueKind.String
+                            ? prop.Value.GetString() ?? string.Empty
+                            : prop.Value.GetRawText();
+                        return true;
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        return false;
     }
 }

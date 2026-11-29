@@ -80,11 +80,14 @@
           </div>
           <div class="n8n-palette">
             <button id="addTriggerNodeBtn" type="button" class="btn-secondary">+ Trigger</button>
+            <button id="addSqlNodeBtn" type="button" class="btn-secondary">+ SQL-Abfrage</button>
+            <button id="addAiNodeBtn" type="button" class="btn-secondary">+ KI-Prüfung</button>
             <button id="addActionNodeBtn" type="button" class="btn-secondary">+ ERP/Wiki Aktion</button>
             <button id="addConditionNodeBtn" type="button" class="btn-secondary">+ IF-Bedingung</button>
             <button id="addApprovalNodeBtn" type="button" class="btn-secondary">+ Freigabe-Gate</button>
             <button id="addOutputNodeBtn" type="button" class="btn-secondary">+ Ergebnis</button>
-            <button id="loadPresetGraphBtn" type="button" class="btn-secondary">Beispiel-Graph</button>
+            <button id="loadPresetGraphBtn" type="button" class="btn-secondary">Beispiel: Mahnung</button>
+            <button id="loadShoesPresetBtn" type="button" class="btn-secondary">Szenario: Rote Schuhe Retoure</button>
           </div>
           <div class="n8n-run-actions">
             <button id="saveWorkflowBtn" type="button" class="btn-secondary">Graph speichern</button>
@@ -117,10 +120,19 @@
                   <option value="Erp.GetCustomerSummary">Erp.GetCustomerSummary</option>
                   <option value="Erp.GetOrderFulfillmentStatus">Erp.GetOrderFulfillmentStatus</option>
                   <option value="Wiki.SearchProcessGuides">Wiki.SearchProcessGuides</option>
+                  <option value="Shipping.CreateReturnLabel">Shipping.CreateReturnLabel (Dummy-Label)</option>
                 </select>
               </div>
+              <div id="nodeSqlGroup" class="form-row">
+                <label for="nodeSqlInput">Read-Only SELECT SQL (mit @param):</label>
+                <textarea id="nodeSqlInput" rows="3" placeholder="SELECT Id, CustomerNumber, CompanyName FROM Customers WHERE CompanyName LIKE @query"></textarea>
+              </div>
+              <div id="nodePromptGroup" class="form-row">
+                <label for="nodePromptInput">KI-Prüfauftrag (nutzt {{prev.output}} + Wiki):</label>
+                <textarea id="nodePromptInput" rows="3" placeholder="Prüfe Retourenfrist und Gratis-Rückversand für {{prev.output}}"></textarea>
+              </div>
               <div id="nodeParamsGroup" class="form-row">
-                <label for="nodeParamsInput">Parameter (JSON):</label>
+                <label for="nodeParamsInput">Parameter / Variablen-Mapping (JSON):</label>
                 <textarea id="nodeParamsInput" rows="3"></textarea>
               </div>
               <div id="nodeConditionGroup" class="form-row">

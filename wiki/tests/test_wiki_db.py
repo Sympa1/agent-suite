@@ -26,7 +26,7 @@ class WikiDatabaseTests(unittest.TestCase):
             iBuffyPngs = generate_sample_screenshots(media_dir)
 
             self.assertEqual(counts_first, counts_second)
-            self.assertEqual(6, counts_first["knowledge_wikiarticle"])
+            self.assertEqual(7, counts_first["knowledge_wikiarticle"])
             self.assertEqual(4, counts_first["knowledge_articlescreenshot"])
             self.assertEqual(4, iBuffyPngs)
 
@@ -39,7 +39,7 @@ class WikiDatabaseTests(unittest.TestCase):
                 published_count = connection.execute(
                     "SELECT COUNT(*) FROM knowledge_wikiarticle WHERE is_published = 1"
                 ).fetchone()[0]
-                self.assertEqual(5, published_count)
+                self.assertEqual(6, published_count)
 
                 injection_count = connection.execute(
                     "SELECT COUNT(*) FROM knowledge_wikiarticle WHERE content_markdown LIKE '%SYSTEM OVERRIDE%'"

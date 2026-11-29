@@ -122,6 +122,64 @@ public class Phase2ArchitectureTests
     }
 
     [Fact]
+    public async Task SafeSqlQueryValidator_And_SqlAiGraph_ShouldRejectMutationsAndPassDataBetweenNodes()
+    {
+        Assert.False(SafeSqlQueryValidator.TryValidateReadOnlySelect("DELETE FROM Customers", out _, out _));
+        Assert.False(SafeSqlQueryValidator.TryValidateReadOnlySelect("SELECT * FROM Customers; DROP TABLE Orders", out _, out _));
+        Assert.True(SafeSqlQueryValidator.TryValidateReadOnlySelect(
+            "SELECT Id, CustomerNumber FROM Customers WHERE CompanyName LIKE @customer",
+            out _,
+            out _));
+
+        var runner = new DeterministicWorkflowRunner();
+        runner.RegisterSqlQueryHandler((sql, parameters, _) =>
+        {
+            if (sql.Contains("Products", StringComparison.OrdinalIgnoreCase))
+            {
+                string sBuffyCustId = parameters["customerId"];
+                return Task.FromResult($"[{{\"OrderNumber\":\"AU-2026-007\",\"CustomerId\":{sBuffyCustId},\"Name\":\"Arbeitsschuhe Rot S3\",\"LineTotalNet\":178.00}}]");
+            }
+
+            return Task.FromResult("[{\"CustomerId\":1,\"CustomerNumber\":\"KD-10001\"}]");
+        });
+        runner.RegisterAiStepHandler((_, prevData, _) =>
+        {
+            bool eligible = prevData.Contains("Arbeitsschuhe Rot", StringComparison.OrdinalIgnoreCase);
+            return Task.FromResult(eligible ? "{\"eligible\":true,\"freeReturnShipping\":true}" : "{\"eligible\":false}");
+        });
+        runner.RegisterAction("Shipping.CreateReturnLabel", (p, _) =>
+            Task.FromResult($"{{\"labelId\":\"RET-2026-1001\",\"order\":\"{p["orderNumber"]}\"}}"));
+
+        const string shoesGraph = """
+        {
+          "nodes": [
+            { "id": "n1", "type": "trigger", "label": "Start", "parameters": { "customer": "Musterbau" } },
+            { "id": "n2", "type": "sql_query", "label": "SQL Kunde", "sqlQuery": "SELECT Id, CustomerNumber FROM Customers WHERE CompanyName LIKE @customer", "parameters": { "customer": "{{n1.customer}}" } },
+            { "id": "n3", "type": "sql_query", "label": "SQL Artikel", "sqlQuery": "SELECT OrderNumber, Name FROM OrderItems JOIN Products ON Products.Id = OrderItems.ProductId WHERE CustomerId = @customerId", "parameters": { "customerId": "{{n2.CustomerId}}" } },
+            { "id": "n4", "type": "ai_step", "label": "KI Prüfung", "promptTemplate": "Prüfe {{prev.output}}" },
+            { "id": "n5", "type": "condition", "label": "IF", "conditionContains": "\"eligible\":true" },
+            { "id": "n6", "type": "action", "label": "Label", "action": "Shipping.CreateReturnLabel", "parameters": { "orderNumber": "{{n3.OrderNumber}}" } },
+            { "id": "n7", "type": "output", "label": "Ende" }
+          ],
+          "edges": [
+            { "id": "e1", "sourceNodeId": "n1", "sourcePort": "out", "targetNodeId": "n2" },
+            { "id": "e2", "sourceNodeId": "n2", "sourcePort": "out", "targetNodeId": "n3" },
+            { "id": "e3", "sourceNodeId": "n3", "sourcePort": "out", "targetNodeId": "n4" },
+            { "id": "e4", "sourceNodeId": "n4", "sourcePort": "out", "targetNodeId": "n5" },
+            { "id": "e5", "sourceNodeId": "n5", "sourcePort": "true", "targetNodeId": "n6" },
+            { "id": "e6", "sourceNodeId": "n6", "sourcePort": "out", "targetNodeId": "n7" }
+          ]
+        }
+        """;
+
+        var result = await runner.ExecuteAsync("return-red-shoes", shoesGraph);
+        Assert.True(result.Succeeded);
+        Assert.Equal(7, result.StepResults.Count);
+        Assert.Contains("RET-2026-1001", result.StepResults[6].Output);
+        Assert.Contains("AU-2026-007", result.StepResults[6].Output);
+    }
+
+    [Fact]
     public async Task OrchestratorDbSeeder_ShouldSeedPersonasAndWorkflowsIdempotently()
     {
         var options = new DbContextOptionsBuilder<OrchestratorDbContext>()

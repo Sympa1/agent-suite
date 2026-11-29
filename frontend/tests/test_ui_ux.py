@@ -28,10 +28,11 @@ class FrontendUiUxTests(unittest.TestCase):
         self.assertIn("X-AgentSuite-Operator-Key", app_js)
         self.assertIn("Hinweis:", app_js)
 
-        # n8n-artiger Node-Graph Workflow-Builder
-        for sBuffyN8nId in ("wfCanvas", "wfEdgesSvg", "wfNodeInspector", "addConditionNodeBtn"):
+        # n8n-artiger Node-Graph Workflow-Builder (inkl. SQL-Abfrage & KI-Prüfung)
+        for sBuffyN8nId in ("wfCanvas", "wfEdgesSvg", "wfNodeInspector", "addConditionNodeBtn", "addSqlNodeBtn", "addAiNodeBtn", "loadShoesPresetBtn", "nodeSqlInput", "nodePromptInput"):
             self.assertIn(sBuffyN8nId, index_html)
         self.assertIn("createDefaultWorkflowGraph", app_js)
+        self.assertIn("createShoesReturnGraph", app_js)
         self.assertIn("connectPendingPortTo", app_js)
         self.assertIn("pointerdown", app_js)
 
