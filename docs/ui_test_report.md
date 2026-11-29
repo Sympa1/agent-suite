@@ -13,9 +13,9 @@
 | Testfall | Status | Geprüftes Verhalten |
 | :--- | :--- | :--- |
 | `test_frontend_zero_cdn_and_safe_dom_patterns` | `PASSED` | Zero-CDN-Konformität, Verzicht auf `eval`/`innerHTML`, gültige Endpunkt-Pfade |
-| `test_ui_tabs_accessibility_and_ux_guards` | `PASSED` | Alle 6 UI-Tabs (inkl. `Node-Bibliothek`), Seitenleiste im Canvas, Schnellerstellung, Doppelklick-Sperre, `Operator-Key`, n8n-Canvas & SQL-/KI-Nodes |
+| `test_ui_tabs_accessibility_and_ux_guards` | `PASSED` | Alle 6 UI-Tabs (inkl. `Node-Bibliothek`), Kachel-Node-Auswahl (`lib-node-tile`), dynamische Node-Info-Kachel (`n8n-workspace-with-inspector`), Schließ-Buttons (`closeLibrarySidebarBtn`, `closeNodeInspectorBtn`), Doppelklick-Sperre & n8n-Canvas |
 | `test_frontend_http_delivery_end_to_end` | `PASSED` | HTTP-200-Auslieferung aller Frontend-Assets über lokalen HTTP-Server |
-| Visuelle Chromium-Inspektion (`docs/img/*.png`) | `PASSED` | Echte @2x-Screenshots aller 6 Screens gerendert und geprüft (`.hidden`-Spezifität & Button-Umbruch in `06_node_library.png` behoben) |
+| Visuelle Chromium-Inspektion (`docs/img/*.png`) | `PASSED` | Echte @2x-Screenshots aller Screens gerendert und geprüft (Kachel-Optik links/rechts, `02_n8n_workflow_shoes.png`, Vollansicht `07_workflow_canvas_clean.png`, dunkle Scrollbars, keine Textabbrüche) |
 
 ---
 

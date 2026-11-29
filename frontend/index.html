@@ -91,22 +91,26 @@
             <button id="loadShoesPresetBtn" type="button" class="btn-secondary">Szenario: Rote Schuhe Retoure</button>
           </div>
           <div class="n8n-run-actions">
-            <button id="toggleLibrarySidebarBtn" type="button" class="btn-secondary">Node-Bibliothek (ein/aus)</button>
+            <button id="toggleLibrarySidebarBtn" type="button" class="btn-secondary" aria-expanded="true">Node-Auswahl ausblenden</button>
             <button id="saveWorkflowBtn" type="button" class="btn-secondary">Graph speichern</button>
             <button id="runWorkflowBtn" type="button" class="btn-primary">Graph ausführen</button>
           </div>
         </div>
 
         <p id="wfConnectHint" class="hint" role="status" aria-live="polite">
-          Ziehe Nodes frei auf dem Raster. Klicke auf einen Ausgangs-Port (out/true/false) und danach auf einen Eingangs-Port (in), um Verbindungen zu ziehen.
+          Ziehe Nodes frei auf dem Raster. Klicke eine Node für ihre Info-Kachel rechts oder klicke Ports (out/true/false -> in) für Verbindungen.
         </p>
 
         <div id="wfWorkspaceGrid" class="n8n-workspace n8n-workspace-with-lib">
-          <aside id="wfLibrarySidebar" class="n8n-lib-sidebar" aria-label="Wiederverwendbare Node-Bibliothek">
-            <div class="lib-sidebar-header">
-              <h3>Node-Bibliothek</h3>
-              <button id="openQuickLibBtn" type="button" class="btn-secondary">+ Schnell-Node</button>
+          <aside id="wfLibrarySidebar" class="n8n-lib-sidebar n8n-kachel-panel n8n-node-action" aria-label="Wiederverwendbare Node-Auswahl">
+            <div class="n8n-node-header kachel-panel-header">
+              <span>NODE-AUSWAHL</span>
+              <div class="kachel-header-actions">
+                <button id="openQuickLibBtn" type="button" class="btn-secondary btn-compact" title="Schnell-Node anlegen">+ Schnell</button>
+                <button id="closeLibrarySidebarBtn" type="button" class="btn-secondary btn-compact" title="Node-Auswahl ausblenden" aria-label="Node-Auswahl ausblenden">×</button>
+              </div>
             </div>
+            <div class="kachel-panel-title">Wiederverwendbare Nodes</div>
             <div id="quickLibPanel" class="quick-lib-box hidden">
               <input id="quickLibLabelInput" type="text" placeholder="Titel (z. B. SQL: Offene Aufträge)" />
               <input id="quickLibGroupInput" type="text" list="libGroupOptions" placeholder="Gruppe (z. B. ERP-Abfragen)" />
@@ -121,10 +125,8 @@
                 <button id="quickCreateLibraryNodeBtn" type="button" class="btn-primary">Anlegen &amp; Einfügen</button>
               </div>
             </div>
-            <div class="form-row">
+            <div class="kachel-filter-row">
               <input id="wfLibSearchInput" type="search" placeholder="Node suchen..." />
-            </div>
-            <div class="form-row">
               <select id="wfLibGroupFilter"></select>
             </div>
             <div id="wfLibGroupsContainer" class="lib-groups-list"></div>
@@ -135,9 +137,16 @@
             <div id="wfNodesLayer" class="n8n-nodes-layer"></div>
           </div>
 
-          <aside id="wfNodeInspector" class="n8n-inspector">
-            <h3>Node-Inspektor</h3>
-            <p id="wfInspectorEmpty" class="hint">Klicke eine Node im Canvas an, um Eigenschaften zu bearbeiten.</p>
+          <aside id="wfNodeInspector" class="n8n-inspector n8n-kachel-panel hidden" aria-label="Node-Info Kachel">
+            <div class="n8n-node-header kachel-panel-header">
+              <span id="wfInspectorTypeBadge">NODE</span>
+              <div class="kachel-header-actions">
+                <span id="wfInspectorNodeId" class="kachel-node-id">-</span>
+                <button id="closeNodeInspectorBtn" type="button" class="btn-secondary btn-compact" title="Node-Info schließen" aria-label="Node-Info schließen">×</button>
+              </div>
+            </div>
+            <h3 id="wfInspectorTitle" class="kachel-panel-title">Node-Info</h3>
+            <p id="wfInspectorEmpty" class="hint hidden">Klicke eine Node im Canvas an, um ihre Info-Kachel zu öffnen.</p>
             <div id="wfInspectorFields" class="hidden">
               <div class="form-row">
                 <label for="nodeLabelInput">Titel / Label:</label>

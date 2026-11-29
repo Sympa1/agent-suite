@@ -14,7 +14,7 @@ function createShoesReturnGraph() {
         type: "trigger",
         label: "Kundenanruf: Rote Schuhe Retoure",
         parameters: { customer: "Musterbau", productQuery: "Schuhe Rot" },
-        x: 20,
+        x: 12,
         y: 36
       },
       {
@@ -23,7 +23,7 @@ function createShoesReturnGraph() {
         label: "SQL: Kunde & Bestellungen",
         sqlQuery: "SELECT c.Id AS CustomerId, c.CustomerNumber, o.OrderNumber FROM Customers c JOIN Orders o ON o.CustomerId = c.Id WHERE c.CompanyName LIKE @customer",
         parameters: { customer: "%{{n1.customer}}%" },
-        x: 245,
+        x: 190,
         y: 36
       },
       {
@@ -32,7 +32,7 @@ function createShoesReturnGraph() {
         label: "SQL: Artikel 'Rote Schuhe' filtern",
         sqlQuery: "SELECT o.OrderNumber, p.Name, oi.LineTotalNet, dn.DeliveryDate FROM Orders o JOIN OrderItems oi ON oi.OrderId = o.Id JOIN Products p ON p.Id = oi.ProductId JOIN DeliveryNotes dn ON dn.OrderId = o.Id WHERE o.CustomerId = @customerId AND p.Name LIKE @product",
         parameters: { customerId: "{{n2.CustomerId}}", product: "%Rot%" },
-        x: 470,
+        x: 368,
         y: 36
       },
       {
@@ -40,7 +40,7 @@ function createShoesReturnGraph() {
         type: "ai_step",
         label: "KI: Retourenfrist & Gratis-Versand",
         promptTemplate: "Prüfe Retourenfrist (30 Tage) & Gratis-Rückversand (>=100 EUR) gegen Wiki für: {{prev.output}}",
-        x: 695,
+        x: 546,
         y: 36
       },
       {
@@ -48,7 +48,7 @@ function createShoesReturnGraph() {
         type: "condition",
         label: "IF Retoure erlaubt?",
         conditionContains: "\"eligible\":true",
-        x: 165,
+        x: 126,
         y: 230
       },
       {
@@ -57,14 +57,14 @@ function createShoesReturnGraph() {
         label: "Dummy-Retourenlabel erzeugen",
         action: "Shipping.CreateReturnLabel",
         parameters: { customerNumber: "{{n2.CustomerNumber}}", orderNumber: "{{n3.OrderNumber}}", productName: "Arbeitsschuhe Rot S3", freeReturnShipping: "true" },
-        x: 430,
+        x: 344,
         y: 195
       },
       {
         id: "n7",
         type: "output",
         label: "Ergebnis / Rückmeldung",
-        x: 695,
+        x: 546,
         y: 255
       }
     ],
@@ -226,12 +226,22 @@ function persistNodeLibrary() {
   }
 }
 
+const NODE_TYPE_STYLE_CLASSES = [
+  "n8n-node-trigger",
+  "n8n-node-sql_query",
+  "n8n-node-ai_step",
+  "n8n-node-action",
+  "n8n-node-condition",
+  "n8n-node-approval",
+  "n8n-node-output"
+];
+
 const state = {
   online: false,
   librarySidebarOpen: true,
   nodeLibrary: loadNodeLibraryFromStorage(),
   workflowGraph: createDefaultWorkflowGraph(),
-  selectedNodeId: "n2",
+  selectedNodeId: null,
   pendingSourcePort: null,
   executedNodeIds: new Set(),
   customTools: [
@@ -415,7 +425,7 @@ function buildOfflineDemoResponse(personaCode, message) {
 }
 
 function getNodePortPosition(node, portName, isInput) {
-  const iBuffyWidth = 188;
+  const iBuffyWidth = 168;
   if (isInput) {
     return { x: node.x + 14, y: node.y + 68 };
   }
@@ -444,10 +454,18 @@ function renderWorkflowEdges() {
 
     const p1 = getNodePortPosition(src, edge.sourcePort, false);
     const p2 = getNodePortPosition(dst, "in", true);
-    const dx = Math.max(45, Math.abs(p2.x - p1.x) * 0.5);
-
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`);
+    if (p2.x >= p1.x - 10) {
+      const dx = Math.max(40, Math.abs(p2.x - p1.x) * 0.45);
+      path.setAttribute("d", `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`);
+    } else {
+      // Zeilenwechsel (z. B. obere Reihe -> untere Reihe): kompakte S-Kurve ohne Ausbruch nach rechts
+      const midY = Math.round((p1.y + p2.y) / 2);
+      path.setAttribute(
+        "d",
+        `M ${p1.x} ${p1.y} C ${p1.x + 24} ${p1.y + 42}, ${p1.x + 24} ${midY}, ${Math.round((p1.x + p2.x) / 2)} ${midY} S ${p2.x - 24} ${p2.y - 42}, ${p2.x} ${p2.y}`
+      );
+    }
     path.setAttribute("fill", "none");
     path.setAttribute("stroke-width", "2.5");
     if (edge.sourcePort === "true") {
@@ -477,15 +495,31 @@ function renderWorkflowEdges() {
 }
 
 function renderNodeInspector() {
+  const workspace = document.getElementById("wfWorkspaceGrid");
+  const inspector = document.getElementById("wfNodeInspector");
   const emptyHint = document.getElementById("wfInspectorEmpty");
   const fieldsBox = document.getElementById("wfInspectorFields");
+  const typeBadge = document.getElementById("wfInspectorTypeBadge");
+  const idBadge = document.getElementById("wfInspectorNodeId");
+  const titleEl = document.getElementById("wfInspectorTitle");
   const node = state.workflowGraph.nodes.find((n) => n.id === state.selectedNodeId);
 
+  // Rechte Node-Info-Kachel erst einblenden, wenn eine Node im Canvas angeklickt wurde
   if (!node) {
+    workspace.classList.remove("n8n-workspace-with-inspector");
+    inspector.classList.add("hidden");
+    inspector.classList.remove(...NODE_TYPE_STYLE_CLASSES);
     emptyHint.classList.remove("hidden");
     fieldsBox.classList.add("hidden");
     return;
   }
+
+  workspace.classList.add("n8n-workspace-with-inspector");
+  inspector.classList.remove("hidden", ...NODE_TYPE_STYLE_CLASSES);
+  inspector.classList.add(`n8n-node-${node.type}`);
+  typeBadge.textContent = (node.type || "node").toUpperCase();
+  idBadge.textContent = node.id;
+  titleEl.textContent = node.label || "Node-Info";
 
   emptyHint.classList.add("hidden");
   fieldsBox.classList.remove("hidden");
@@ -752,7 +786,7 @@ function deleteSelectedNode() {
   state.workflowGraph.edges = state.workflowGraph.edges.filter(
     (e) => e.sourceNodeId !== sBuffyId && e.targetNodeId !== sBuffyId
   );
-  state.selectedNodeId = state.workflowGraph.nodes[0]?.id || null;
+  state.selectedNodeId = null;
   renderWorkflowBuilder();
 }
 
@@ -1115,7 +1149,7 @@ function initEventBindings() {
     document.getElementById("wfKeyInput").value = "dunning-escalation-check";
     document.getElementById("wfNameInput").value = "Mahnstufen- & Liefersperren-Graph";
     state.workflowGraph = createDefaultWorkflowGraph();
-    state.selectedNodeId = "n2";
+    state.selectedNodeId = null;
     state.executedNodeIds.clear();
     renderWorkflowBuilder();
   });
@@ -1123,8 +1157,19 @@ function initEventBindings() {
     document.getElementById("wfKeyInput").value = "return-red-shoes";
     document.getElementById("wfNameInput").value = "Retoure Rote Schuhe (SQL -> KI -> Label)";
     state.workflowGraph = createShoesReturnGraph();
-    state.selectedNodeId = "n2";
+    state.selectedNodeId = null;
     state.executedNodeIds.clear();
+    renderWorkflowBuilder();
+  });
+  document.getElementById("wfCanvas").addEventListener("pointerdown", (downEvent) => {
+    // Klick auf freien Canvas-Hintergrund blendet die rechte Node-Info-Kachel wieder aus
+    if (!downEvent.target.closest(".n8n-node") && state.selectedNodeId !== null) {
+      state.selectedNodeId = null;
+      renderWorkflowBuilder();
+    }
+  });
+  document.getElementById("closeNodeInspectorBtn").addEventListener("click", () => {
+    state.selectedNodeId = null;
     renderWorkflowBuilder();
   });
   document.getElementById("applyNodePropsBtn").addEventListener("click", applySelectedNodeProps);
@@ -1146,7 +1191,8 @@ function initEventBindings() {
   document.getElementById("saveErpProfileBtn").addEventListener("click", saveErpProfile);
 
   // Node-Bibliothek Sidebar (Canvas) & Admin-Tab
-  document.getElementById("toggleLibrarySidebarBtn").addEventListener("click", toggleLibrarySidebar);
+  document.getElementById("toggleLibrarySidebarBtn").addEventListener("click", () => toggleLibrarySidebar());
+  document.getElementById("closeLibrarySidebarBtn").addEventListener("click", () => toggleLibrarySidebar(false));
   document.getElementById("openQuickLibBtn").addEventListener("click", () => {
     document.getElementById("quickLibPanel").classList.toggle("hidden");
   });
@@ -1167,12 +1213,15 @@ function getUniqueLibraryGroups() {
   return Array.from(set).sort((a, b) => a.localeCompare(b, "de"));
 }
 
-function toggleLibrarySidebar() {
-  state.librarySidebarOpen = !state.librarySidebarOpen;
+function toggleLibrarySidebar(forceOpen) {
+  state.librarySidebarOpen = typeof forceOpen === "boolean" ? forceOpen : !state.librarySidebarOpen;
   const workspace = document.getElementById("wfWorkspaceGrid");
   const sidebar = document.getElementById("wfLibrarySidebar");
+  const toggleBtn = document.getElementById("toggleLibrarySidebarBtn");
   workspace.classList.toggle("n8n-workspace-with-lib", state.librarySidebarOpen);
   sidebar.classList.toggle("hidden", !state.librarySidebarOpen);
+  toggleBtn.textContent = state.librarySidebarOpen ? "Node-Auswahl ausblenden" : "Node-Auswahl einblenden";
+  toggleBtn.setAttribute("aria-expanded", state.librarySidebarOpen ? "true" : "false");
 }
 
 function insertLibraryNodeOnCanvas(template) {
@@ -1269,10 +1318,26 @@ function groupByGroupName(items) {
   return map;
 }
 
+function buildLibraryTileSubtitle(tpl) {
+  if (tpl.action) {
+    return tpl.action;
+  }
+  if (tpl.sqlQuery) {
+    return tpl.sqlQuery;
+  }
+  if (tpl.promptTemplate) {
+    return tpl.promptTemplate;
+  }
+  if (tpl.conditionContains) {
+    return `enthält: "${tpl.conditionContains}"`;
+  }
+  return tpl.nodeType === "trigger" ? "Startknoten" : tpl.nodeType;
+}
+
 function renderNodeLibrary() {
   syncLibraryGroupSelects();
 
-  // 1. Canvas-Seitenleiste rendern
+  // 1. Canvas-Node-Auswahl als Kacheln rendern (im Stil von Canvas-Nodes)
   const sidebarSearch = document.getElementById("wfLibSearchInput").value;
   const sidebarGroup = document.getElementById("wfLibGroupFilter").value || "ALL";
   const sidebarContainer = document.getElementById("wfLibGroupsContainer");
@@ -1294,28 +1359,45 @@ function renderNodeLibrary() {
       box.appendChild(title);
 
       items.forEach((tpl) => {
-        const row = document.createElement("div");
-        row.className = "lib-node-item";
-        const meta = document.createElement("div");
-        meta.className = "lib-node-meta";
-        const lbl = document.createElement("span");
-        lbl.textContent = tpl.label;
+        const tile = document.createElement("div");
+        tile.className = `lib-node-tile n8n-node-${tpl.nodeType}`;
+        tile.title = "Klicken, um Node-Kachel auf das Canvas einzufügen";
+        tile.addEventListener("click", () => insertLibraryNodeOnCanvas(tpl));
+
+        const header = document.createElement("div");
+        header.className = "n8n-node-header";
         const tp = document.createElement("span");
-        tp.className = "lib-node-type";
         tp.textContent = tpl.nodeType;
-        meta.appendChild(lbl);
-        meta.appendChild(tp);
+        const addBadge = document.createElement("span");
+        addBadge.className = "lib-tile-add-pill";
+        addBadge.textContent = "+ Einfügen";
+        header.appendChild(tp);
+        header.appendChild(addBadge);
 
-        const addBtn = document.createElement("button");
-        addBtn.type = "button";
-        addBtn.className = "btn-secondary";
-        addBtn.textContent = "+";
-        addBtn.title = "Auf Canvas einfügen";
-        addBtn.addEventListener("click", () => insertLibraryNodeOnCanvas(tpl));
+        const lbl = document.createElement("div");
+        lbl.className = "n8n-node-title";
+        lbl.textContent = tpl.label;
 
-        row.appendChild(meta);
-        row.appendChild(addBtn);
-        box.appendChild(row);
+        const sub = document.createElement("div");
+        sub.className = "lib-tile-sub";
+        sub.textContent = buildLibraryTileSubtitle(tpl);
+
+        const ports = document.createElement("div");
+        ports.className = "lib-tile-ports";
+        const inPill = document.createElement("span");
+        inPill.className = "n8n-port";
+        inPill.textContent = tpl.nodeType === "trigger" ? "start" : "in";
+        const outPill = document.createElement("span");
+        outPill.className = "n8n-port";
+        outPill.textContent = tpl.nodeType === "condition" ? "true / false" : "out";
+        ports.appendChild(inPill);
+        ports.appendChild(outPill);
+
+        tile.appendChild(header);
+        tile.appendChild(lbl);
+        tile.appendChild(sub);
+        tile.appendChild(ports);
+        box.appendChild(tile);
       });
       sidebarContainer.appendChild(box);
     });
@@ -1597,6 +1679,16 @@ function applyUrlPreviewState() {
 
   if (params.get("preset") === "shoes") {
     document.getElementById("loadShoesPresetBtn").click();
+  }
+
+  if (params.get("lib") === "0") {
+    toggleLibrarySidebar(false);
+  }
+
+  const sBuffySelected = params.get("selected");
+  if (sBuffySelected) {
+    state.selectedNodeId = sBuffySelected;
+    renderWorkflowBuilder();
   }
 
   if (params.get("demo") === "1") {

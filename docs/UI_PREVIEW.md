@@ -15,13 +15,15 @@
 
 ---
 
-## 2. n8n-artiger Node-Graph Workflow-Builder („Szenario: Rote Schuhe Retoure“) + Node-Bibliothek-Seitenleiste
+## 2. n8n-artiger Node-Graph Workflow-Builder („Szenario: Rote Schuhe Retoure“) + Kachel-Panels
 ![n8n Node-Graph Workflow-Builder](img/02_n8n_workflow_shoes.png)
 
 **Was man sieht:**
-- Oben die Node-Palette (`+ Trigger`, `+ SQL-Abfrage`, `+ KI-Prüfung`, `+ ERP/Wiki Aktion`, `+ IF-Bedingung`, `+ Freigabe-Gate`, `+ Ergebnis`), den Toggle **Node-Bibliothek (ein/aus)** sowie den Preset-Button **Szenario: Rote Schuhe Retoure**.
-- Links die ein-/ausblendbare **Node-Bibliothek-Seitenleiste** mit Suchfeld, Gruppenfilter, `+ Schnell-Node`-Formular und gruppierten Vorlagen (`ERP-Abfragen`, `KI & Wiki`, `Logik & Sicherheit`, `Versand & Aktionen`), die per `+` sofort in den Canvas eingefügt werden.
-- In der Mitte der Raster-Canvas mit farblich verbundenen SVG-Bézier-Kanten (`true` grün, `false` rot); rechts der **Node-Inspektor** mit Read-Only-`SELECT`-SQL-Editor und Parameter-Mapping.
+- Links die ein-/ausblendbare **Node-Auswahl-Kachel** (`Node-Auswahl ausblenden` / `×`), in der jede Vorlage wie eine echte Canvas-Node als farblich kodierte Kachel mit Typ-Badge, `+ Einfügen`-Button, SQL-/Aktionsvorschau und Mini-Ports dargestellt wird (inkl. `+ Schnell`-Erstellung).
+- In der Mitte der komplette 7-Node-Graph (*„Rote Schuhe Retoure“*) mit sauberen Bézier-/S-Kurven; angeklickte Nodes (`N3`) leuchten blau auf.
+- Rechts die **Node-Info-Kachel**, die erst beim Anklicken einer Node (hier `N3`) mit deren Typfarbe einblendet und über `×` oder Klick auf leeren Canvas wieder ausgeblendet werden kann.
+
+![Workflow-Canvas ohne Seiten-Kacheln](img/07_workflow_canvas_clean.png)
 
 ---
 

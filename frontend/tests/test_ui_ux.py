@@ -41,11 +41,16 @@ class FrontendUiUxTests(unittest.TestCase):
             "nodePromptInput",
             "wfLibrarySidebar",
             "toggleLibrarySidebarBtn",
+            "closeLibrarySidebarBtn",
+            "closeNodeInspectorBtn",
             "quickCreateLibraryNodeBtn",
             "saveLibraryNodeBtn",
             "renameGroupBtn",
         ):
             self.assertIn(sBuffyN8nId, index_html)
+        self.assertIn("n8n-kachel-panel", index_html)
+        self.assertIn("lib-node-tile", app_js)
+        self.assertIn("n8n-workspace-with-inspector", app_js)
         self.assertIn("createDefaultNodeLibrary", app_js)
         self.assertIn("insertLibraryNodeOnCanvas", app_js)
         self.assertIn("createDefaultWorkflowGraph", app_js)

@@ -6,6 +6,19 @@
 
 ---
 
+## [2026-11-29 12:36] – Workflow-Builder Kachel-UX: Node-Auswahl-Kacheln & dynamische Node-Info-Kachel rechts
+- **Durchgeführte Änderungen:**
+  - Frontend (`frontend/index.html`, `frontend/styles.css`, `frontend/app.js`):
+    - **Linke Node-Auswahl (`#wfLibrarySidebar`):** Als ein-/ausblendbare Node-Kachel (`.n8n-kachel-panel`) gestaltet; jede Vorlage in der Auswahl wird als klickbare Mini-Node-Kachel (`.lib-node-tile n8n-node-<type>`) inklusive Typfarbe, `+ Einfügen`-Badge, Vorschautext und Mini-Ports gerendert. Über `#toggleLibrarySidebarBtn` und `#closeLibrarySidebarBtn` (`×`) umschaltbar.
+    - **Rechte Node-Info-Kachel (`#wfNodeInspector`):** Standardmäßig ausgeblendet (`selectedNodeId: null`, `.hidden`) und blendet sich dynamisch als farblich zur Node passende Info-Kachel ein (`.n8n-workspace-with-inspector`), sobald eine Node auf dem Canvas angeklickt wird; Klick auf leeren Canvas oder `#closeNodeInspectorBtn` (`×`) blendet sie wieder aus.
+    - **Visueller Feinschliff (nach Chromium-Inspektion):** Kompakte 7-Node-Ausrichtung ohne Überlauf (`168px`-Nodes), saubere S-Kurven-Kanten beim Zeilenwechsel (`renderWorkflowEdges`) sowie dunkle Scrollbars.
+  - Tests (`frontend/tests/test_ui_ux.py`), Screenshots (`02_n8n_workflow_shoes.png`, `07_workflow_canvas_clean.png`) und `docs/UI_PREVIEW.md` / `docs/ui_test_report.md` aktualisiert.
+- **Architekturentscheidungen (Warum):**
+  - Dynamische Grid-Spalten (1/2/3 Panels) geben dem Canvas vollen Platz, sobald Kacheln ausgeblendet sind, und vermitteln durch identisches Kachel-Styling von Auswahl, Canvas-Nodes und Node-Info eine konsistente Bedienlogik.
+- **Verifikation:** `core/tests` (2), `wiki/tests` (1), `frontend/tests` (2), `tests/e2e` (4), `check_downloads.py` und `check_harness.py` alle **PASSED**; neue Screenshots visuell per `read_file` verifiziert.
+
+---
+
 ## [2026-11-29 11:27] – Wiederverwendbare Node-Bibliothek (Canvas-Seitenleiste, Schnellerstellung & Admin-Tab)
 - **Durchgeführte Änderungen:**
   - `OrchestratorDbContext` (`WorkflowNodeTemplates`), `OrchestratorDbSeeder`, `create_orchestrator_db.py` und `AgentSuiteApiEndpoints.cs` (`GET/POST/PUT/DELETE /api/node-library` inklusive `SafeSqlQueryValidator`) um 8 gruppierte, wiederverwendbare Node-Vorlagen erweitert (`ERP-Abfragen`, `KI & Wiki`, `Logik & Sicherheit`, `Versand & Aktionen`).
