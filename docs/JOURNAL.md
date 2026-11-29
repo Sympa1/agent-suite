@@ -6,6 +6,19 @@
 
 ---
 
+## [2026-11-29 10:29] – End-to-End-Test, Vollständiges Security-Audit & SQL-Validator-Härtung
+- **Durchgeführte Änderungen:**
+  - SAST-Finding in `SafeSqlQueryValidator.cs` behoben: Komma-Joins nach `FROM`, `UNION`/`INTERSECT`/`EXCEPT`/`INTO`, Schema-Präfixe (`.`) sowie `sqlite_master`/`sqlite_schema`/`CustomerNotes` werden nun explizit blockiert (`Phase2ArchitectureTests.cs` entsprechend erweitert).
+  - Prompt-Security-Finding in `Program.cs` (`RegisterAiStepHandler`) behoben: Vor-Node-Daten werden per `UntrustedDataIsolator.Wrap` gekapselt.
+  - Vollständige E2E-Suite (`tests/e2e/test_e2e_pipeline.py`, 4 Tests inkl. „Rote Schuhe Retoure“) und vollständiges 4-Skill-Security-/Harness-Audit ausgeführt und in `docs/e2e_test_report.md`, `docs/security_audit_report.md`, `docs/harness_audit_report.md` und `docs/unit_test_report.md` dokumentiert.
+- **Architekturentscheidungen (Warum):**
+  - Strenge Abwehr von SQL-Bypass-Mustern (`FROM a, b` / `UNION`) schützt die SQL-Node-Funktion im n8n-Workflow-Builder auch gegen komplexe Eingaben.
+- **Verifikation:** `core/tests` (2), `wiki/tests` (1), `frontend/tests` (2), `tests/e2e` (4), `check_downloads.py` (0 Befunde) und `check_harness.py` (0 kritische Fehler) alle **PASSED**.
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/n8n-workflow-builder` in `dev` mergen und auf `origin/dev` pushen; Online-`dotnet test` / `pip-audit` nachholen.
+
+---
+
 ## [2026-11-29 10:18] – SQL-Abfrage-Nodes, KI-Prüf-Nodes, Datenweitergabe & Retouren-Szenario („Rote Schuhe“)
 - **Durchgeführte Änderungen:**
   - `SafeSqlQueryValidator.cs` & `DeterministicWorkflowRunner.cs`: Unterstützung für schreibgeschützte, per Whitelist und `@param` abgesicherte `sql_query`-Nodes, `ai_step`-Nodes sowie strukturierte Datenweitergabe zwischen Nodes (`{{prev.output}}`, `{{nodeId.feld}}`).

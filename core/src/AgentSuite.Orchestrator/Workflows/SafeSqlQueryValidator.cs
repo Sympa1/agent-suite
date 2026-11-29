@@ -5,7 +5,8 @@ namespace AgentSuite.Orchestrator.Workflows;
 /// <summary>
 /// Validiert benutzerdefinierte SQL-Abfragen für Workflow-Nodes strikt auf schreibgeschützte
 /// <c>SELECT</c>-Statements gegen freigegebene Tabellen und verbietet jede DDL/DML-Manipulation.
-/// Warum: Ermöglicht flexible Datenabfragen pro Node ohne Risiko für SQL-Injections oder Datenverlust.
+/// Warum: Ermöglicht flexible Datenabfragen pro Node ohne Risiko für SQL-Injections,
+/// Komma-Join-Bypässe oder Zugriff auf System-/Untrusted-Tabellen.
 /// </summary>
 public static partial class SafeSqlQueryValidator
 {
@@ -32,11 +33,16 @@ public static partial class SafeSqlQueryValidator
     private static readonly string[] ForbiddenKeywords =
     [
         "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "REPLACE",
-        "TRUNCATE", "PRAGMA", "ATTACH", "DETACH", "VACUUM", "EXEC", "EXECUTE"
+        "TRUNCATE", "PRAGMA", "ATTACH", "DETACH", "VACUUM", "EXEC", "EXECUTE",
+        "UNION", "INTERSECT", "EXCEPT", "INTO",
+        "SQLITE_MASTER", "SQLITE_SCHEMA", "SQLITE_TEMP_MASTER", "CUSTOMERNOTES"
     ];
 
-    [GeneratedRegex(@"\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_.]*)", RegexOptions.IgnoreCase)]
     private static partial Regex TableReferenceRegex();
+
+    [GeneratedRegex(@"\bFROM\s+[^;]*,", RegexOptions.IgnoreCase)]
+    private static partial Regex CommaJoinRegex();
 
     [GeneratedRegex(@"@([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.IgnoreCase)]
     private static partial Regex ParameterPlaceholderRegex();
@@ -56,7 +62,7 @@ public static partial class SafeSqlQueryValidator
             sBuffySql = sBuffySql[..^1].TrimEnd();
         }
 
-        // Mehrere Statements oder Kommentare zur Umgehung der Prüfung konsequent verbieten.
+        // Mehrere Statements, Subqueries mit Klammer-FROM oder SQL-Kommentare verbieten.
         if (sBuffySql.Contains(';') || sBuffySql.Contains("--", StringComparison.Ordinal) || sBuffySql.Contains("/*", StringComparison.Ordinal))
         {
             error = "Mehrere SQL-Statements oder SQL-Kommentare sind aus Sicherheitsgründen untersagt.";
@@ -78,6 +84,16 @@ public static partial class SafeSqlQueryValidator
             }
         }
 
+        // Komma-Joins nach FROM (z. B. "FROM Customers, sqlite_master") unterbinden; explizites JOIN verwenden.
+        string sBuffyAfterFrom = sBuffySql[sBuffySql.IndexOf(" FROM ", StringComparison.OrdinalIgnoreCase)..];
+        int iBuffyWhereIdx = sBuffyAfterFrom.IndexOf(" WHERE ", StringComparison.OrdinalIgnoreCase);
+        string sBuffyFromClause = iBuffyWhereIdx > 0 ? sBuffyAfterFrom[..iBuffyWhereIdx] : sBuffyAfterFrom;
+        if (CommaJoinRegex().IsMatch(sBuffyFromClause))
+        {
+            error = "Komma-Joins in der FROM-Klausel sind untersagt; bitte explizites JOIN verwenden.";
+            return false;
+        }
+
         MatchCollection tableMatches = TableReferenceRegex().Matches(sBuffySql);
         if (tableMatches.Count == 0)
         {
@@ -88,7 +104,7 @@ public static partial class SafeSqlQueryValidator
         foreach (Match match in tableMatches)
         {
             string sBuffyTable = match.Groups[1].Value;
-            if (!AllowedTables.Contains(sBuffyTable))
+            if (sBuffyTable.Contains('.') || !AllowedTables.Contains(sBuffyTable))
             {
                 error = $"Tabelle '{sBuffyTable}' ist für Workflow-SQL-Nodes nicht freigegeben.";
                 return false;

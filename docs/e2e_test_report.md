@@ -1,23 +1,23 @@
 # E2E System-Testbericht: `agent-suite`
 
-- **Datum & Uhrzeit:** 2026-11-28 23:45:57 UTC
-- **Plattform:** Linux (Lokale SQLite-3-Datenbanken-Pipeline + lokaler Python-HTTP-Server)
-- **Konfiguration / Modell:** `tests/e2e/test_e2e_pipeline.py` (Zero-Dependency End-to-End-Suite)
+- **Datum & Uhrzeit:** 2026-11-29 10:29:19 UTC
+- **Plattform:** Linux (Lokale 3-Datenbanken-Pipeline + lokaler HTTP-Server)
+- **Konfiguration / Suite:** `tests/e2e/test_e2e_pipeline.py` (4 E2E-Testfälle)
 - **Gesamtergebnis:** `PASSED`
 
 ## 1. Pipeline-Schritte & Latenzen
 
-| Schritt | Komponente | Status | Dauer (ms) |
+| Schritt / Testfall | Komponente | Status | Dauer (ms) |
 | :--- | :--- | :--- | :--- |
-| 1. Workflow-Ingest (DB 3) | `OrchestratorDB` (`dunning-escalation-check`) | `OK` | `< 5` |
-| 2. ERP-Abfrage & Prompt-Isolation (DB 1) | `MockErpDB` (`KD-10002` Mahnstufe 3, `KD-10005` `<untrusted_data>`) | `OK` | `< 5` |
-| 3. Wiki-Abgleich & PNG-Assets (DB 2) | `WikiDB` (`mahnwesen-stufen-und-liefersperre` + PNG-Header) | `OK` | `< 5` |
-| 4. Frontend HTTP-Auslieferung | `ThreadingHTTPServer` (`index.html`, `styles.css`, `app.js` -> HTTP 200) | `OK` | `~ 500` |
+| 1. `test_cross_database_dunning_and_untrusted_isolation_pipeline` | `OrchestratorDB` -> `MockErpDB` (`KD-10002`, `KD-10005` `<untrusted_data>`) -> `WikiDB` + PNG | `OK` | `< 5` |
+| 2. `test_frontend_http_delivery_end_to_end` | `ThreadingHTTPServer` (`index.html`, `styles.css`, `app.js` -> HTTP 200) | `OK` | `~ 505` |
+| 3. `test_n8n_graph_condition_routing_against_databases` | n8n-Node-Graph (`Trigger` -> `ERP` -> `IF KD-10002` -> `Wiki` -> `Output`) | `OK` | `< 5` |
+| 4. `test_red_shoes_return_sql_to_ai_to_label_e2e` | Retouren-Szenario (`Musterbau` -> `AU-2026-007` „Arbeitsschuhe Rot S3“ -> Wiki 30T/100€ -> Dummy-Label) | `OK` | `< 5` |
 
 ## 2. Ergebnis-Genauigkeit & Validierung
-- **Erwartete Referenz:** `("KD-10002", "RE-2026-002", 3)` + `<untrusted_data source="CustomerNote:KD-10005:5">...</untrusted_data>` + HTTP 200 auf alle Frontend-Assets.
-- **Tatsächliches Ergebnis:** Exakte Übereinstimmung in beiden E2E-Testfällen (`Ran 2 tests in 0.507s - OK`).
-- **Übereinstimmung / Qualität:** `100 %` der geprüften Offline-Pipeline-Schritte bestanden.
+- **Erwartete Referenz:** `Ran 4 tests in 0.514s - OK`, alle 3 SQLite-Datenbanken (`mock_erp.db`, `wiki.db`, `orchestrator.db`) konsistent; Retouren-Szenario ermittelt `AU-2026-007` (`178,00 EUR`, Lieferdatum `2026-11-19`) und `freeReturnShipping = true`.
+- **Tatsächliches Ergebnis:** Exakte Übereinstimmung (`Exit-Code 0`).
+- **Übereinstimmung / Qualität:** `100 %` der Offline-E2E-Tests bestanden.
 
 ## 3. Fazit & Fehleranalyse
-Die gesamte entkoppelte 3-Datenbanken-Pipeline (`orchestrator.db` -> `mock_erp.db` -> `wiki.db` inkl. PNG-Medien -> `frontend/`) arbeitet deterministisch, ohne externe Netzwerkzugriffe und schützt fremde CRM-Notizen zuverlässig über `<untrusted_data>`-Kapselung. Ein Live-End-to-End-Test gegen den laufenden C#-Kestrel-Server (`AgentSuite.McpServer`) und Ollama steht nach `dotnet restore` in einer Online-Umgebung noch aus.
+Alle 4 End-to-End-Pipeline-Tests laufen deterministisch und grün durch. Ein Live-End-to-End-Test gegen den laufenden C#-Kestrel-Server (`AgentSuite.McpServer`) und Ollama steht nach `dotnet restore` in einer Online-Umgebung noch aus.

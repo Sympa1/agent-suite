@@ -8,6 +8,7 @@ using AgentSuite.McpServer.Tools;
 using AgentSuite.Orchestrator;
 using AgentSuite.Orchestrator.Data;
 using AgentSuite.Orchestrator.Workflows;
+using AgentSuite.Security;
 using AgentSuite.Security.Policies;
 using AgentSuite.WikiReader.Data;
 using Microsoft.AspNetCore.DataProtection;
@@ -106,9 +107,10 @@ builder.Services.AddScoped(sp =>
         return JsonSerializer.Serialize(rows);
     });
 
-    // KI-Prüf-Node: gleicht Vor-Node-Daten mit Wiki-Retourenregeln ab.
+    // KI-Prüf-Node: gleicht gekapselte Vor-Node-Daten mit Wiki-Retourenregeln ab.
     runner.RegisterAiStepHandler(async (prompt, prevData, ct) =>
     {
+        string sBuffyIsolatedPrevData = UntrustedDataIsolator.Wrap("WorkflowPrevNode", prevData);
         string sBuffyWikiRules = await wikiTools.SearchProcessGuidesAsync("Retourenfrist", ct);
         bool eligible = prevData.Contains("Arbeitsschuhe Rot", StringComparison.OrdinalIgnoreCase);
         bool freeShipping = eligible && (prevData.Contains("178", StringComparison.OrdinalIgnoreCase) || sBuffyWikiRules.Contains("100 EUR", StringComparison.OrdinalIgnoreCase));
@@ -116,6 +118,7 @@ builder.Services.AddScoped(sp =>
         return JsonSerializer.Serialize(new
         {
             promptEvaluated = prompt,
+            isolatedInputPreview = sBuffyIsolatedPrevData,
             eligible,
             freeReturnShipping = freeShipping,
             wikiPolicyApplied = "retourenfrist-und-gratis-rueckversand",

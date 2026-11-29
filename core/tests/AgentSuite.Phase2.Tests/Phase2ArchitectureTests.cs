@@ -126,6 +126,9 @@ public class Phase2ArchitectureTests
     {
         Assert.False(SafeSqlQueryValidator.TryValidateReadOnlySelect("DELETE FROM Customers", out _, out _));
         Assert.False(SafeSqlQueryValidator.TryValidateReadOnlySelect("SELECT * FROM Customers; DROP TABLE Orders", out _, out _));
+        Assert.False(SafeSqlQueryValidator.TryValidateReadOnlySelect("SELECT * FROM Customers, sqlite_master", out _, out _));
+        Assert.False(SafeSqlQueryValidator.TryValidateReadOnlySelect("SELECT * FROM Customers UNION SELECT * FROM CustomerNotes", out _, out _));
+        Assert.False(SafeSqlQueryValidator.TryValidateReadOnlySelect("SELECT * FROM main.Customers", out _, out _));
         Assert.True(SafeSqlQueryValidator.TryValidateReadOnlySelect(
             "SELECT Id, CustomerNumber FROM Customers WHERE CompanyName LIKE @customer",
             out _,
