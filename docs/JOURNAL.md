@@ -6,6 +6,19 @@
 
 ---
 
+## [2026-11-29 11:11] – Echte UI-Screenshots (`chromium-headless`), visuelle Layout-Fixes & Preview-Doku
+- **Durchgeführte Änderungen:**
+  - `chromium-headless` (Fedora-Paket) installiert und 5 High-Res-Screenshots (`1440x950 @2x`) aller Frontend-Tabs nach `docs/img/` gerendert (`01_chat_sse.png` bis `05_erp_adapter.png`).
+  - `frontend/app.js`: URL-Deep-Link-Unterstützung (`?tab=...&preset=shoes&demo=1`) ergänzt sowie beim visuellen Review gefundene Layout-Fehler in `styles.css`, `index.html` und `app.js` behoben (zweireihiges Layout für den 7-Node-Retouren-Graph, breiteres `wfNameInput`, saubere `.list-stacked`-Darstellung in der 3-DB-Übersicht).
+  - `docs/UI_PREVIEW.md`, Screenshot-Galerie in `README.md` sowie aktualisierten `docs/ui_test_report.md` erstellt.
+- **Architekturentscheidungen (Warum):**
+  - Echte Headless-Chromium-Screenshots deckten reale CSS-/Layout-Probleme auf (Flexbox-Spaltenquetschung in der 3-DB-Liste und horizontal abgeschnittener 7-Node-Graph), die allein durch Code-Review nicht sichtbar waren.
+- **Verifikation:** Alle 5 PNGs visuell per `read_file` geprüft; `core/tests` (2), `wiki/tests` (1), `frontend/tests` (2), `tests/e2e` (4), `check_downloads.py` und `check_harness.py` alle **PASSED**.
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/ui-preview` in `dev` mergen und auf `origin/dev` pushen.
+
+---
+
 ## [2026-11-29 10:29] – End-to-End-Test, Vollständiges Security-Audit & SQL-Validator-Härtung
 - **Durchgeführte Änderungen:**
   - SAST-Finding in `SafeSqlQueryValidator.cs` behoben: Komma-Joins nach `FROM`, `UNION`/`INTERSECT`/`EXCEPT`/`INTO`, Schema-Präfixe (`.`) sowie `sqlite_master`/`sqlite_schema`/`CustomerNotes` werden nun explizit blockiert (`Phase2ArchitectureTests.cs` entsprechend erweitert).

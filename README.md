@@ -50,6 +50,8 @@ agent-suite/
 │   ├── TECHNICAL_DOCS.md               # Technische Architektur-Doku & Mermaid-UML-Diagramme
 │   ├── USER_GUIDE.md                   # Endbenutzer-Handbuch (Markdown + Mermaid)
 │   ├── user_guide.html                 # Autarkes Zero-CDN Endbenutzer-Handbuch (Inline-SVG)
+│   ├── UI_PREVIEW.md                   # Detaillierte Screen-Übersicht der Web-Konsole
+│   ├── img/                            # High-Res Screenshots der Web-Konsole (docs/img/*.png)
 │   ├── JOURNAL.md                      # Chronologisches Entwicklungs- & Entscheidungsprotokoll
 │   ├── unit_test_report.md             # Unit-Testbericht
 │   ├── e2e_test_report.md              # End-to-End-Systemtestbericht
@@ -72,6 +74,16 @@ agent-suite/
 | **Phase 3** | **Autarkes Django-Testwiki (`wiki/`):** Django-App mit Migration `0001_initial`, Admin-Panel, Headless-JSON-API, 4 Beispiel-PNGs, `wiki/data/wiki.db` und Read-Only `WikiDbContext`. | ✅ **Umgesetzt** |
 | **Phase 4** | **Runtime-Cybersecurity-Harness (`AgentSuite.Security`):** `IFunctionInvocationFilter`, Human-in-the-Loop-Freigaben (`ApprovalPolicyService`), `<untrusted_data>`-Isolierung, `SsrfGuard` & `RedTeamEvalRunner`. | ✅ **Umgesetzt** |
 | **UI** | **Entkoppeltes Frontend (`frontend/`):** Zero-CDN Web-Konsole mit SSE-Chat, A2A-Dispatch, **n8n-artigem Node-Graph Workflow-Builder** (Drag & Drop, SVG-Kanten, `IF`-Verzweigungen), Custom-Tool-Builder, Freigabe-Center & Offline-Demo-Modus. | ✅ **Umgesetzt** |
+
+---
+
+## UI-Vorschau (Screenshots)
+
+| Multi-Agenten-Chat (SSE) | n8n-Workflow-Builder (SQL + KI + Label) | Freigaben & Security-Harness |
+| :---: | :---: | :---: |
+| <img src="docs/img/01_chat_sse.png" width="260" alt="Multi-Agenten-Chat" /> | <img src="docs/img/02_n8n_workflow_shoes.png" width="260" alt="n8n-Workflow-Builder" /> | <img src="docs/img/04_security_approvals.png" width="260" alt="Freigaben und Security-Harness" /> |
+
+Ausführliche Beschreibungen zu allen 5 Screens findest du in [`docs/UI_PREVIEW.md`](docs/UI_PREVIEW.md).
 
 ---
 

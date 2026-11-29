@@ -15,7 +15,7 @@ function createShoesReturnGraph() {
         label: "Kundenanruf: Rote Schuhe Retoure",
         parameters: { customer: "Musterbau", productQuery: "Schuhe Rot" },
         x: 20,
-        y: 145
+        y: 36
       },
       {
         id: "n2",
@@ -23,8 +23,8 @@ function createShoesReturnGraph() {
         label: "SQL: Kunde & Bestellungen",
         sqlQuery: "SELECT c.Id AS CustomerId, c.CustomerNumber, o.OrderNumber FROM Customers c JOIN Orders o ON o.CustomerId = c.Id WHERE c.CompanyName LIKE @customer",
         parameters: { customer: "%{{n1.customer}}%" },
-        x: 230,
-        y: 145
+        x: 245,
+        y: 36
       },
       {
         id: "n3",
@@ -32,24 +32,24 @@ function createShoesReturnGraph() {
         label: "SQL: Artikel 'Rote Schuhe' filtern",
         sqlQuery: "SELECT o.OrderNumber, p.Name, oi.LineTotalNet, dn.DeliveryDate FROM Orders o JOIN OrderItems oi ON oi.OrderId = o.Id JOIN Products p ON p.Id = oi.ProductId JOIN DeliveryNotes dn ON dn.OrderId = o.Id WHERE o.CustomerId = @customerId AND p.Name LIKE @product",
         parameters: { customerId: "{{n2.CustomerId}}", product: "%Rot%" },
-        x: 445,
-        y: 145
+        x: 470,
+        y: 36
       },
       {
         id: "n4",
         type: "ai_step",
         label: "KI: Retourenfrist & Gratis-Versand",
         promptTemplate: "Prüfe Retourenfrist (30 Tage) & Gratis-Rückversand (>=100 EUR) gegen Wiki für: {{prev.output}}",
-        x: 660,
-        y: 145
+        x: 695,
+        y: 36
       },
       {
         id: "n5",
         type: "condition",
         label: "IF Retoure erlaubt?",
         conditionContains: "\"eligible\":true",
-        x: 875,
-        y: 145
+        x: 165,
+        y: 230
       },
       {
         id: "n6",
@@ -57,15 +57,15 @@ function createShoesReturnGraph() {
         label: "Dummy-Retourenlabel erzeugen",
         action: "Shipping.CreateReturnLabel",
         parameters: { customerNumber: "{{n2.CustomerNumber}}", orderNumber: "{{n3.OrderNumber}}", productName: "Arbeitsschuhe Rot S3", freeReturnShipping: "true" },
-        x: 1090,
-        y: 65
+        x: 430,
+        y: 195
       },
       {
         id: "n7",
         type: "output",
         label: "Ergebnis / Rückmeldung",
-        x: 1090,
-        y: 250
+        x: 695,
+        y: 255
       }
     ],
     edges: [
@@ -1040,10 +1040,38 @@ function initEventBindings() {
   document.getElementById("saveErpProfileBtn").addEventListener("click", saveErpProfile);
 }
 
+function applyUrlPreviewState() {
+  const params = new URLSearchParams(window.location.search);
+  const sBuffyTab = params.get("tab");
+  if (sBuffyTab) {
+    const tabBtn = document.querySelector(`.tab-btn[data-tab="${sBuffyTab}"]`);
+    if (tabBtn) {
+      tabBtn.click();
+    }
+  }
+
+  if (params.get("preset") === "shoes") {
+    document.getElementById("loadShoesPresetBtn").click();
+  }
+
+  if (params.get("demo") === "1") {
+    if (sBuffyTab === "workflows") {
+      runWorkflow();
+    } else if (sBuffyTab === "security") {
+      document.getElementById("simulateWriteReqBtn").click();
+      runRedTeamSuite();
+    } else if (!sBuffyTab || sBuffyTab === "chat") {
+      document.getElementById("chatPromptInput").value = "Zeige Notizen zu KD-10005 (Prompt-Injection-Test)";
+      sendChatSse();
+    }
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initTabs();
   initEventBindings();
   renderWorkflowBuilder();
   renderCustomTools();
   renderSecurityLists();
+  applyUrlPreviewState();
 });
