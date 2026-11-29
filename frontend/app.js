@@ -37,6 +37,16 @@ function getApiBase() {
   return (input.value || "http://localhost:5000").replace(/\/+$/, "");
 }
 
+function buildOperatorHeaders() {
+  const headers = { "Content-Type": "application/json" };
+  const keyInput = document.getElementById("operatorKeyInput");
+  const sBuffyKey = keyInput ? keyInput.value.trim() : "";
+  if (sBuffyKey) {
+    headers["X-AgentSuite-Operator-Key"] = sBuffyKey;
+  }
+  return headers;
+}
+
 function setConnectionStatus(isOnline) {
   state.online = isOnline;
   const pill = document.getElementById("connectionStatus");
@@ -384,12 +394,19 @@ function renderSecurityLists() {
         approveBtn.type = "button";
         approveBtn.className = "btn-primary";
         approveBtn.textContent = "Freigeben";
-        approveBtn.addEventListener("click", () => {
-          req.Status = "Approved";
-          state.auditLogs.unshift(`${new Date().toISOString()} | ${req.ToolName} | FREIGEGEBEN`);
-          renderSecurityLists();
+        approveBtn.addEventListener("click", async () => {
+          await decideApproval(req, true);
         });
         li.appendChild(approveBtn);
+
+        const rejectBtn = document.createElement("button");
+        rejectBtn.type = "button";
+        rejectBtn.className = "btn-secondary";
+        rejectBtn.textContent = "Ablehnen";
+        rejectBtn.addEventListener("click", async () => {
+          await decideApproval(req, false);
+        });
+        li.appendChild(rejectBtn);
       }
       approvalsList.appendChild(li);
     });
@@ -402,6 +419,37 @@ function renderSecurityLists() {
     li.textContent = entry;
     auditList.appendChild(li);
   });
+}
+
+async function decideApproval(req, approve) {
+  if (!state.online) {
+    req.Status = approve ? "Approved" : "Rejected";
+    state.auditLogs.unshift(
+      `${new Date().toISOString()} | ${req.ToolName} | ${approve ? "FREIGEGEBEN" : "ABGELEHNT"}`
+    );
+    renderSecurityLists();
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `${getApiBase()}/api/approvals/${encodeURIComponent(req.ApprovalId)}/decision`,
+      {
+        method: "POST",
+        headers: buildOperatorHeaders(),
+        body: JSON.stringify({ approve, resolvedBy: "operator-ui" })
+      }
+    );
+    if (!response.ok) {
+      state.auditLogs.unshift(`${new Date().toISOString()} | ${req.ToolName} | FEHLER HTTP ${response.status}`);
+    } else {
+      req.Status = approve ? "Approved" : "Rejected";
+      state.auditLogs.unshift(`${new Date().toISOString()} | ${req.ToolName} | ${req.Status}`);
+    }
+  } catch (err) {
+    state.auditLogs.unshift(`${new Date().toISOString()} | ${req.ToolName} | VERBINDUNGSFEHLER: ${err.message}`);
+  }
+  renderSecurityLists();
 }
 
 async function runRedTeamSuite() {
@@ -450,7 +498,7 @@ async function saveErpProfile() {
     try {
       const response = await fetch(`${getApiBase()}/api/erp-profiles`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildOperatorHeaders(),
         body: JSON.stringify({
           profileName,
           provider,

@@ -1,3 +1,5 @@
+using AgentSuite.Orchestrator;
+using AgentSuite.Orchestrator.Entities;
 using AgentSuite.Security;
 using AgentSuite.Security.Policies;
 using Microsoft.SemanticKernel;
@@ -65,5 +67,25 @@ public class RedTeamAndApprovalTests
 
         FunctionResult allowedResult = await kernel.InvokeAsync("Erp", "GetCustomerSummary");
         Assert.Equal("summary", allowedResult.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task AgentChatService_ShouldBuildPolicyAndRecordApprovalRequestOnWriteCall()
+    {
+        var persona = new AgentPersona
+        {
+            Code = "fibi",
+            DisplayName = "Fibi (Buchhaltung)",
+            AllowedToolsJson = "[\"Erp.GetCustomerSummary\",\"Erp.ReleaseDeliveryBlock\"]"
+        };
+        var approvalService = new ApprovalPolicyService();
+        AgentExecutionPolicy policy = AgentChatService.BuildPolicy(persona, approvalService);
+
+        Assert.Contains("Erp.GetCustomerSummary", policy.AllowedToolNames);
+        Assert.Contains("Erp.ReleaseDeliveryBlock", policy.ApprovalRequiredToolNames);
+
+        bool approved = await policy.ApprovalCallback!("Fibi", "Erp.ReleaseDeliveryBlock", CancellationToken.None);
+        Assert.False(approved);
+        Assert.Single(approvalService.GetAll());
     }
 }

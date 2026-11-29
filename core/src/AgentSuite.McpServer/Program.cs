@@ -2,6 +2,7 @@ using AgentSuite.ErpAdapter;
 using AgentSuite.ErpMock.Data;
 using AgentSuite.McpServer.Endpoints;
 using AgentSuite.McpServer.Tools;
+using AgentSuite.Orchestrator;
 using AgentSuite.Orchestrator.Data;
 using AgentSuite.Orchestrator.Workflows;
 using AgentSuite.Security.Policies;
@@ -31,6 +32,7 @@ builder.Services.AddDbContext<OrchestratorDbContext>(options => options.UseSqlit
 
 builder.Services.AddSingleton<ConnectionFactory>();
 builder.Services.AddSingleton<ApprovalPolicyService>();
+builder.Services.AddSingleton<AgentChatService>();
 builder.Services.AddScoped<ErpMcpTools>();
 builder.Services.AddScoped<ErpWriteMcpTools>();
 builder.Services.AddScoped<WikiMcpTools>();

@@ -134,7 +134,7 @@ stateDiagram-v2
 | **MCP Endpoint** | `POST /mcp` | Offizieller MCP-Server (`Erp.*`, `Wiki.*`) über `ModelContextProtocol.AspNetCore` |
 | **A2A Agent Card** | `GET /.well-known/agent.json` | Liefert aktive Personas und Protokoll-Fähigkeiten (`streaming`, `humanInTheLoop`, `mcp`) |
 | **A2A Task** | `POST /a2a` | Synchroner Task-Dispatch mit 4.000-Zeichen-Limit und Audit-Protokollierung |
-| **SSE-Chat** | `POST /api/chat/stream` | Server-Sent Events (`meta`, `chunk`, `done`, `error`) für das Frontend |
+| **SSE-Chat** | `POST /api/chat/stream` | Server-Sent Events (`meta`, `chunk`, `done`, `error`) über `AgentChatService` (Semantic Kernel + Ollama bei `UseLiveLlm=true`, sonst deterministischer Safe-Fallback) |
 | **Workflow-Runner** | `POST /api/workflows/{key}/run` | Deterministische Ausführung registrierter JSON-Schritte (kein `eval`/Reflection) |
 | **Freigaben** | `POST /api/approvals/{id}/decision` | Operator-Freigabe geschützt über `X-AgentSuite-Operator-Key` (`FixedTimeEquals`) |
 | **ERP-Profile** | `POST /api/erp-profiles` | Verschlüsselung via `IDataProtector` + `ConnectionFactory.MaskForAudit` |

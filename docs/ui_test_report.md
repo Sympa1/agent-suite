@@ -26,7 +26,7 @@
 | **Visuelles Feedback & Ladezustände** | `OK` | `withBusyButton` sperrt Buttons während laufender Anfragen (`Wird verarbeitet...`) gegen Doppelklicks. Im Chat erscheint direkt eine Statusmeldung vor dem SSE-Stream. |
 | **Fehlermeldungen & Edge-Cases** | `OK` | Leere Eingaben im Chat, Workflow-Builder, Custom-Tool-Builder und ERP-Adapter liefern verständliche deutsche Hinweise (`Hinweis: ...`); ungültiges JSON wird abgefangen. *(Im Review behoben: zuvor fehlte bei `saveCustomTool` die Rückmeldung und bei mehreren `fetch`-Aufrufen fehlte `try/catch`.)* |
 | **Layout, Lesbarkeit & Ergonomie** | `WARNUNG` | Das Dark-Theme-Grid (`auto-fit, minmax(340px, 1fr)`) skaliert sauber ohne CDN; mangels Headless-Browser konnten reale Viewport-Umbrüche (z. B. 375 px Mobile vs. 1440 px Desktop) noch nicht visuell per Screenshot geprüft werden. |
-| **Operator-Freigabe im Live-Modus** | `WARNUNG` | Im Offline-Demo-Modus funktioniert das Freigeben per Klick sofort; im Live-Modus gegen den C#-Server benötigt `/api/approvals/{id}/decision` außerhalb von Development einen `X-AgentSuite-Operator-Key`, für den die UI aktuell noch kein Eingabefeld anbietet. |
+| **Operator-Freigabe im Live-Modus** | `OK` | `frontend/index.html` und `app.js` bieten nun ein optionales `Operator-Key`-Passwortfeld (`operatorKeyInput`), senden `X-AgentSuite-Operator-Key` an `/api/approvals/{id}/decision` und `/api/erp-profiles` und unterstützen sowohl **Freigeben** als auch **Ablehnen**. |
 
 ---
 

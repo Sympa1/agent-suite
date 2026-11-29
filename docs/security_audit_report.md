@@ -69,7 +69,7 @@
 
 ## 4. Verbleibende Hinweise & Empfehlungen
 1. **[FINDING-01] (Niedrig) Exakte Versions-Pins in `wiki/requirements.txt`:** Beim nächsten Online-Install `pip freeze` / exakte `==`-Pins samt Hashes erzeugen und `pip-audit` ausführen.
-2. **[FINDING-02] (Mittel – Betrieb) Online-CVE-Prüfung & DNS-Pinning:** Sobald Internetzugang verfügbar ist, `dotnet list package --vulnerable` und `pip-audit` ausführen. Zudem sollte `ExternalMcpClientRegistry.FetchToolsListAsync` im Produktiveinsatz `ValidateExternalEndpointWithDnsAsync` vor jedem HTTP-Call aufrufen und Redirects deaktivieren (`AllowAutoRedirect = false`).
+2. **[FINDING-02] (BEHOBEN im Code / Online-CVE offen):** `ExternalMcpClientRegistry.FetchToolsListAsync` führt nun `SsrfGuard.ValidateExternalEndpointWithDnsAsync` vor jedem Request aus und stellt `CreateHardenedHttpClient()` mit `AllowAutoRedirect = false` bereit. In einer Online-Umgebung bleiben `dotnet list package --vulnerable` und `pip-audit` noch auszuführen.
 3. **[FINDING-03] (Mittel – Betrieb) Pre-Release-Status von `ModelContextProtocol.AspNetCore`:** Aktuell als `0.1.0-preview.12` referenziert – vor Produktionsfreigabe auf das erste stabile Release aktualisieren.
 
 ---

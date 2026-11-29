@@ -6,6 +6,21 @@
 
 ---
 
+## [2026-11-29 08:52] – Finale Härtung, MIT-Lizenz, LLM-Chat-Verdrahtung & Operator-Key-UI
+- **Durchgeführte Änderungen:**
+  - `LICENSE` (MIT-Lizenz) im Repository-Root angelegt.
+  - `ExternalMcpClientRegistry.cs`: DNS-Rebinding-Schutz (`ValidateExternalEndpointWithDnsAsync`) vor `PostAsJsonAsync` und gehärteten `HttpClient` (`AllowAutoRedirect = false`) eingebaut.
+  - `AgentChatService.cs` (`AgentSuite.Orchestrator`) erstellt und in `AgentSuiteApiEndpoints.cs` / `Program.cs` verdrahtet: strikte System-/User-Trennung (`ChatHistory` + `<untrusted_data>`), Persona-Whitelist, `ApprovalPolicyService`-Kopplung und optionaler Live-Ollama-Betrieb (`AgentSuite:UseLiveLlm=true`).
+  - Frontend (`frontend/index.html`, `frontend/app.js`): Optionales `Operator-Key`-Passwortfeld (`X-AgentSuite-Operator-Key`) sowie Live-Freigeben/Ablehnen ergänzt; Tests in `test_ui_ux.py` und `RedTeamAndApprovalTests.cs` erweitert.
+  - `docs/security_audit_report.md`, `docs/ui_test_report.md` und `docs/TECHNICAL_DOCS.md` aktualisiert.
+- **Architekturentscheidungen (Warum):**
+  - `AgentChatService` trennt deterministischen Offline-Safe-Fallback sauber vom Live-Semantic-Kernel-Pfad und verhindert durch `ChatHistory.AddSystemMessage` / `AddUserMessage` jede rohe Prompt-Konkatenation.
+- **Verifikation:** `core/tests` (2), `wiki/tests` (1), `frontend/tests` (2), `tests/e2e` (2), `check_downloads.py` und `check_harness.py` alle **PASSED**.
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/hardening-and-llm-wiring` in `dev` mergen und auf `origin/dev` pushen; Online-`dotnet test` / `pip-audit` und Live-Ollama-Lauf nachholen.
+
+---
+
 ## [2026-11-28 23:47] – Vollständiges QA-Gate, Security-Audit, Doku & Kritische UX-Abnahme
 - **Durchgeführte Änderungen:**
   - Security-Härtung: `SsrfGuard.ValidateExternalEndpointWithDnsAsync` (DNS-Rebinding-Schutz) sowie Payload-Limits (`MaxChatMessageLength`, `MaxJsonPayloadLength`) und `X-AgentSuite-Operator-Key`-Prüfung (`CryptographicOperations.FixedTimeEquals`) in `AgentSuiteApiEndpoints.cs` ergänzt.

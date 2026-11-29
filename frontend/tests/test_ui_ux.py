@@ -24,6 +24,8 @@ class FrontendUiUxTests(unittest.TestCase):
         self.assertIn("btn.disabled = true", app_js)
         self.assertIn("Wird verarbeitet...", app_js)
         self.assertIn('id="customToolStatus"', index_html)
+        self.assertIn('id="operatorKeyInput"', index_html)
+        self.assertIn("X-AgentSuite-Operator-Key", app_js)
         self.assertIn("Hinweis:", app_js)
 
         iBuffyTryCount = len(re.findall(r"\btry\s*\{", app_js))

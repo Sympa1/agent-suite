@@ -9,7 +9,7 @@ public sealed record ExternalMcpToolDescriptor(string Name, string Description);
 
 /// <summary>
 /// Verwaltet und validiert externe Drittanbieter-MCP-Server vor der <c>tools/list</c>-Abfrage
-/// strikt über den <see cref="SsrfGuard"/>.
+/// strikt über den <see cref="SsrfGuard"/> inklusive DNS-Auflösungsprüfung und deaktivierter Redirects.
 /// </summary>
 public sealed class ExternalMcpClientRegistry
 {
@@ -33,8 +33,25 @@ public sealed class ExternalMcpClientRegistry
     }
 
     /// <summary>
+    /// Erstellt einen gehärteten <see cref="HttpClient"/> mit deaktivierten HTTP-Redirects
+    /// und kurzem Timeout, um Redirect-SSRF auf interne Endpunkte auszuschließen.
+    /// </summary>
+    public static HttpClient CreateHardenedHttpClient()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            ConnectTimeout = TimeSpan.FromSeconds(5)
+        };
+        return new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(15)
+        };
+    }
+
+    /// <summary>
     /// Ruft über JSON-RPC 2.0 (<c>tools/list</c>) die verfügbaren Werkzeuge eines externen MCP-Servers ab,
-    /// nachdem der Endpunkt vom <see cref="SsrfGuard"/> freigegeben wurde.
+    /// nachdem Syntax und DNS-Auflösung vom <see cref="SsrfGuard"/> freigegeben wurden.
     /// </summary>
     public async Task<IReadOnlyList<ExternalMcpToolDescriptor>> FetchToolsListAsync(
         ExternalMcpServerConfig config,
@@ -42,9 +59,18 @@ public sealed class ExternalMcpClientRegistry
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
-        if (!TryValidateServerConfig(config, out string sBuffyReason))
+        if (!TryValidateServerConfig(config, out string sBuffySyncReason))
         {
-            throw new InvalidOperationException($"MCP-Endpunkt abgelehnt: {sBuffyReason}");
+            throw new InvalidOperationException($"MCP-Endpunkt abgelehnt: {sBuffySyncReason}");
+        }
+
+        var (isDnsValid, sBuffyDnsReason) = await SsrfGuard.ValidateExternalEndpointWithDnsAsync(
+            config.EndpointUrl,
+            _allowHttpForDev,
+            cancellationToken);
+        if (!isDnsValid)
+        {
+            throw new InvalidOperationException($"MCP-Endpunkt bei DNS-Prüfung abgelehnt: {sBuffyDnsReason}");
         }
 
         var rpcPayload = new

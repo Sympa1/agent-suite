@@ -4,11 +4,13 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AgentSuite.ErpAdapter;
 using AgentSuite.McpServer.Tools;
+using AgentSuite.Orchestrator;
 using AgentSuite.Orchestrator.Data;
 using AgentSuite.Orchestrator.Entities;
 using AgentSuite.Orchestrator.Workflows;
 using AgentSuite.Security.Policies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.SemanticKernel;
 
 namespace AgentSuite.McpServer.Endpoints;
 
@@ -55,7 +57,11 @@ public static partial class AgentSuiteApiEndpoints
             A2ATaskRequestDto request,
             OrchestratorDbContext orchDb,
             ErpMcpTools erpTools,
+            ErpWriteMcpTools erpWriteTools,
             WikiMcpTools wikiTools,
+            AgentChatService chatService,
+            ApprovalPolicyService approvals,
+            IConfiguration configuration,
             CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(request.Input) || request.Input.Length > MaxChatMessageLength)
@@ -71,7 +77,8 @@ public static partial class AgentSuiteApiEndpoints
                 return Results.NotFound(new { error = $"Aktive Persona '{request.PersonaCode}' nicht gefunden." });
             }
 
-            string sBuffyContext = await BuildSafeAgentResponseAsync(persona, request.Input, erpTools, wikiTools, ct);
+            string sBuffyContext = await ExecuteAgentTurnAsync(
+                persona, request.Input, orchDb, erpTools, erpWriteTools, wikiTools, chatService, approvals, configuration, ct);
             orchDb.SecurityAuditLogs.Add(new SecurityAuditLog
             {
                 PersonaName = persona.DisplayName,
@@ -95,7 +102,11 @@ public static partial class AgentSuiteApiEndpoints
             ChatRequestDto request,
             OrchestratorDbContext orchDb,
             ErpMcpTools erpTools,
+            ErpWriteMcpTools erpWriteTools,
             WikiMcpTools wikiTools,
+            AgentChatService chatService,
+            ApprovalPolicyService approvals,
+            IConfiguration configuration,
             CancellationToken ct) =>
         {
             httpContext.Response.Headers.ContentType = "text/event-stream; charset=utf-8";
@@ -117,7 +128,8 @@ public static partial class AgentSuiteApiEndpoints
             }
 
             await WriteSseEventAsync(httpContext.Response, "meta", JsonSerializer.Serialize(new { persona = persona.DisplayName, model = persona.ModelName }), ct);
-            string sBuffyAnswer = await BuildSafeAgentResponseAsync(persona, request.Message, erpTools, wikiTools, ct);
+            string sBuffyAnswer = await ExecuteAgentTurnAsync(
+                persona, request.Message, orchDb, erpTools, erpWriteTools, wikiTools, chatService, approvals, configuration, ct);
 
             string[] chunks = sBuffyAnswer.Split('\n', StringSplitOptions.None);
             foreach (string sBuffyLine in chunks)
@@ -217,7 +229,6 @@ public static partial class AgentSuiteApiEndpoints
             IHostEnvironment environment,
             CancellationToken ct) =>
         {
-            // Operator-Schutz: Wenn konfiguriert oder außerhalb von Development, ist ein gültiger Operator-Key Pflicht.
             if (!IsAuthorizedOperator(httpContext, configuration, environment))
             {
                 return Results.Unauthorized();
@@ -299,6 +310,52 @@ public static partial class AgentSuiteApiEndpoints
         return app;
     }
 
+    private static async Task<string> ExecuteAgentTurnAsync(
+        AgentPersona persona,
+        string userMessage,
+        OrchestratorDbContext orchDb,
+        ErpMcpTools erpTools,
+        ErpWriteMcpTools erpWriteTools,
+        WikiMcpTools wikiTools,
+        AgentChatService chatService,
+        ApprovalPolicyService approvals,
+        IConfiguration configuration,
+        CancellationToken ct)
+    {
+        bool useLiveLlm = bool.TryParse(configuration["AgentSuite:UseLiveLlm"], out bool parsed) && parsed;
+        string sBuffyOllama = configuration["AgentSuite:OllamaEndpoint"] ?? "http://127.0.0.1:11434";
+
+        if (useLiveLlm)
+        {
+            KernelPlugin[] plugins =
+            [
+                KernelPluginFactory.CreateFromObject(erpTools, "Erp"),
+                KernelPluginFactory.CreateFromObject(erpWriteTools, "ErpWrite"),
+                KernelPluginFactory.CreateFromObject(wikiTools, "Wiki")
+            ];
+
+            return await chatService.ExecuteWithLiveOllamaAsync(
+                persona,
+                userMessage,
+                sBuffyOllama,
+                approvals,
+                plugins,
+                auditCallback: (pName, tName, allowed, detail) =>
+                {
+                    orchDb.SecurityAuditLogs.Add(new SecurityAuditLog
+                    {
+                        PersonaName = pName,
+                        ToolName = tName,
+                        Allowed = allowed,
+                        Detail = detail
+                    });
+                },
+                cancellationToken: ct);
+        }
+
+        return await BuildSafeDeterministicResponseAsync(persona, userMessage, erpTools, wikiTools, ct);
+    }
+
     private static bool IsAuthorizedOperator(HttpContext httpContext, IConfiguration configuration, IHostEnvironment environment)
     {
         string? sBuffyConfiguredKey = configuration["AgentSuite:OperatorApiKey"];
@@ -317,7 +374,7 @@ public static partial class AgentSuiteApiEndpoints
         return CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
     }
 
-    private static async Task<string> BuildSafeAgentResponseAsync(
+    private static async Task<string> BuildSafeDeterministicResponseAsync(
         AgentPersona persona,
         string userMessage,
         ErpMcpTools erpTools,
