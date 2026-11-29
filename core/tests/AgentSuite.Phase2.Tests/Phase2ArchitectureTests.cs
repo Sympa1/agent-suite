@@ -200,5 +200,6 @@ public class Phase2ArchitectureTests
         Assert.Equal(1, await context.ErpConnectionProfiles.CountAsync());
         Assert.Equal(1, await context.WorkflowDefinitions.CountAsync());
         Assert.Equal(1, await context.CustomToolDefinitions.CountAsync());
+        Assert.Equal(8, await context.WorkflowNodeTemplates.CountAsync());
     }
 }

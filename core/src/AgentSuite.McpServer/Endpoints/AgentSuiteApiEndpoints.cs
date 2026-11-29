@@ -20,6 +20,16 @@ public sealed record CreateErpProfileDto(string ProfileName, ErpProviderType Pro
 public sealed record CreateWorkflowDto(string WorkflowKey, string Name, string Description, string StepsJson);
 public sealed record CreateCustomToolDto(string ToolName, string Description, string TargetType, string ConfigJson, bool RequiresApproval);
 public sealed record A2ATaskRequestDto(string Id, string PersonaCode, string Input);
+public sealed record SaveNodeTemplateDto(
+    string TemplateKey,
+    string Label,
+    string GroupName,
+    string NodeType,
+    string? Action,
+    string? SqlQuery,
+    string? PromptTemplate,
+    string ParametersJson,
+    string? ConditionContains);
 
 /// <summary>
 /// Stellt A2A-Schnittstellen, SSE-Streaming sowie REST-Endpunkte für das entkoppelte
@@ -214,6 +224,82 @@ public static partial class AgentSuiteApiEndpoints
             orchDb.CustomToolDefinitions.Add(customTool);
             await orchDb.SaveChangesAsync(ct);
             return Results.Created($"/api/custom-tools/{customTool.Id}", customTool);
+        });
+
+        app.MapGet("/api/node-library", async (OrchestratorDbContext orchDb, CancellationToken ct) =>
+            Results.Ok(await orchDb.WorkflowNodeTemplates.AsNoTracking()
+                .OrderBy(t => t.GroupName)
+                .ThenBy(t => t.Label)
+                .ToListAsync(ct)));
+
+        app.MapPost("/api/node-library", async (SaveNodeTemplateDto dto, OrchestratorDbContext orchDb, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(dto.TemplateKey) || string.IsNullOrWhiteSpace(dto.Label) ||
+                string.IsNullOrWhiteSpace(dto.GroupName) || dto.ParametersJson.Length > MaxJsonPayloadLength)
+            {
+                return Results.BadRequest(new { error = "TemplateKey, Label und GroupName sind Pflichtfelder." });
+            }
+
+            if (dto.NodeType.Equals("sql_query", StringComparison.OrdinalIgnoreCase) &&
+                !SafeSqlQueryValidator.TryValidateReadOnlySelect(dto.SqlQuery, out _, out string sBuffySqlError))
+            {
+                return Results.BadRequest(new { error = sBuffySqlError });
+            }
+
+            var template = new WorkflowNodeTemplate
+            {
+                TemplateKey = dto.TemplateKey.Trim(),
+                Label = dto.Label.Trim(),
+                GroupName = dto.GroupName.Trim(),
+                NodeType = dto.NodeType.Trim(),
+                Action = dto.Action?.Trim(),
+                SqlQuery = dto.SqlQuery?.Trim(),
+                PromptTemplate = dto.PromptTemplate?.Trim(),
+                ParametersJson = string.IsNullOrWhiteSpace(dto.ParametersJson) ? "{}" : dto.ParametersJson,
+                ConditionContains = dto.ConditionContains?.Trim()
+            };
+            orchDb.WorkflowNodeTemplates.Add(template);
+            await orchDb.SaveChangesAsync(ct);
+            return Results.Created($"/api/node-library/{template.Id}", template);
+        });
+
+        app.MapPut("/api/node-library/{id:int}", async (int id, SaveNodeTemplateDto dto, OrchestratorDbContext orchDb, CancellationToken ct) =>
+        {
+            var existing = await orchDb.WorkflowNodeTemplates.SingleOrDefaultAsync(t => t.Id == id, ct);
+            if (existing is null)
+            {
+                return Results.NotFound(new { error = "Node-Vorlage nicht gefunden." });
+            }
+
+            if (dto.NodeType.Equals("sql_query", StringComparison.OrdinalIgnoreCase) &&
+                !SafeSqlQueryValidator.TryValidateReadOnlySelect(dto.SqlQuery, out _, out string sBuffySqlError))
+            {
+                return Results.BadRequest(new { error = sBuffySqlError });
+            }
+
+            existing.Label = dto.Label.Trim();
+            existing.GroupName = dto.GroupName.Trim();
+            existing.NodeType = dto.NodeType.Trim();
+            existing.Action = dto.Action?.Trim();
+            existing.SqlQuery = dto.SqlQuery?.Trim();
+            existing.PromptTemplate = dto.PromptTemplate?.Trim();
+            existing.ParametersJson = string.IsNullOrWhiteSpace(dto.ParametersJson) ? "{}" : dto.ParametersJson;
+            existing.ConditionContains = dto.ConditionContains?.Trim();
+            await orchDb.SaveChangesAsync(ct);
+            return Results.Ok(existing);
+        });
+
+        app.MapDelete("/api/node-library/{id:int}", async (int id, OrchestratorDbContext orchDb, CancellationToken ct) =>
+        {
+            var existing = await orchDb.WorkflowNodeTemplates.SingleOrDefaultAsync(t => t.Id == id, ct);
+            if (existing is null)
+            {
+                return Results.NotFound(new { error = "Node-Vorlage nicht gefunden." });
+            }
+
+            orchDb.WorkflowNodeTemplates.Remove(existing);
+            await orchDb.SaveChangesAsync(ct);
+            return Results.NoContent();
         });
 
         app.MapGet("/api/approvals", (ApprovalPolicyService approvals) =>

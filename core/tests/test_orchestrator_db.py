@@ -19,12 +19,13 @@ class OrchestratorDatabaseTests(unittest.TestCase):
             counts_first = seed_orchestrator_db(db_path)
             counts_second = seed_orchestrator_db(db_path)
 
-            self.assertEqual(6, len(counts_first))
+            self.assertEqual(7, len(counts_first))
             self.assertEqual(counts_first, counts_second)
             self.assertEqual(1, counts_first["ErpConnectionProfiles"])
             self.assertEqual(2, counts_first["AgentPersonas"])
             self.assertEqual(1, counts_first["WorkflowDefinitions"])
             self.assertEqual(1, counts_first["CustomToolDefinitions"])
+            self.assertEqual(8, counts_first["WorkflowNodeTemplates"])
 
 
 if __name__ == "__main__":

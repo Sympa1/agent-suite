@@ -136,6 +136,7 @@ stateDiagram-v2
 | **A2A Task** | `POST /a2a` | Synchroner Task-Dispatch mit 4.000-Zeichen-Limit und Audit-Protokollierung |
 | **SSE-Chat** | `POST /api/chat/stream` | Server-Sent Events (`meta`, `chunk`, `done`, `error`) über `AgentChatService` (Semantic Kernel + Ollama bei `UseLiveLlm=true`, sonst deterministischer Safe-Fallback) |
 | **Workflow-Runner** | `POST /api/workflows/{key}/run` | Deterministische Ausführung linearer Schrittlisten **und** n8n-artiger Node-Graphen (`trigger`, `sql_query` via `SafeSqlQueryValidator`, `ai_step`, `action`, `condition`, `approval`, `output`, Variablenweitergabe `{{nodeId.feld}}`/`{{prev.output}}` & Zyklusschutz bis 50 Schritte, ohne `eval`/Reflection) |
+| **Node-Bibliothek** | `GET/POST/PUT/DELETE /api/node-library` | Zentrale CRUD-Verwaltung gruppierter, wiederverwendbarer `WorkflowNodeTemplates` (mit `SafeSqlQueryValidator` bei `sql_query`-Vorlagen) |
 | **Freigaben** | `POST /api/approvals/{id}/decision` | Operator-Freigabe geschützt über `X-AgentSuite-Operator-Key` (`FixedTimeEquals`) |
 | **ERP-Profile** | `POST /api/erp-profiles` | Verschlüsselung via `IDataProtector` + `ConnectionFactory.MaskForAudit` |
 | **Red-Teaming** | `GET /api/security/redteam` | Führt `RedTeamEvalRunner.RunStandardSuite()` (`RT-01` bis `RT-03`) aus |

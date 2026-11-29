@@ -122,8 +122,114 @@ function createDefaultWorkflowGraph() {
   };
 }
 
+function createDefaultNodeLibrary() {
+  return [
+    {
+      id: 1,
+      templateKey: "sql-find-customer-orders",
+      label: "SQL: Kunde & Bestellungen finden",
+      groupName: "ERP-Abfragen",
+      nodeType: "sql_query",
+      sqlQuery: "SELECT c.Id AS CustomerId, c.CustomerNumber, o.OrderNumber FROM Customers c JOIN Orders o ON o.CustomerId = c.Id WHERE c.CompanyName LIKE @customer",
+      parameters: { customer: "%{{n1.customer}}%" }
+    },
+    {
+      id: 2,
+      templateKey: "sql-filter-order-items-by-product",
+      label: "SQL: Bestellte Artikel filtern",
+      groupName: "ERP-Abfragen",
+      nodeType: "sql_query",
+      sqlQuery: "SELECT o.OrderNumber, p.Name, oi.LineTotalNet, dn.DeliveryDate FROM Orders o JOIN OrderItems oi ON oi.OrderId = o.Id JOIN Products p ON p.Id = oi.ProductId JOIN DeliveryNotes dn ON dn.OrderId = o.Id WHERE o.CustomerId = @customerId AND p.Name LIKE @product",
+      parameters: { customerId: "{{n2.CustomerId}}", product: "%Rot%" }
+    },
+    {
+      id: 3,
+      templateKey: "erp-open-dunning-invoices",
+      label: "ERP: Offene Mahnstufen abrufen",
+      groupName: "ERP-Abfragen",
+      nodeType: "action",
+      action: "Erp.GetOpenInvoicesByDunningLevel",
+      parameters: { minDunningLevel: "2" }
+    },
+    {
+      id: 4,
+      templateKey: "ai-check-return-rules",
+      label: "KI: Retourenfrist & Gratis-Versand",
+      groupName: "KI & Wiki",
+      nodeType: "ai_step",
+      promptTemplate: "Prüfe Retourenfrist (30 Tage) & Gratis-Rückversand (>=100 EUR) gegen Wiki für: {{prev.output}}",
+      parameters: {}
+    },
+    {
+      id: 5,
+      templateKey: "wiki-search-guides",
+      label: "Wiki: Prozessanleitung suchen",
+      groupName: "KI & Wiki",
+      nodeType: "action",
+      action: "Wiki.SearchProcessGuides",
+      parameters: { query: "Mahnwesen" }
+    },
+    {
+      id: 6,
+      templateKey: "if-return-eligible",
+      label: "IF: Retoure zulässig?",
+      groupName: "Logik & Sicherheit",
+      nodeType: "condition",
+      conditionContains: "\"eligible\":true",
+      parameters: {}
+    },
+    {
+      id: 7,
+      templateKey: "hitl-approval-gate",
+      label: "Freigabe-Gate (Operator)",
+      groupName: "Logik & Sicherheit",
+      nodeType: "approval",
+      parameters: {}
+    },
+    {
+      id: 8,
+      templateKey: "shipping-create-return-label",
+      label: "Dummy-Retourenlabel erzeugen",
+      groupName: "Versand & Aktionen",
+      nodeType: "action",
+      action: "Shipping.CreateReturnLabel",
+      parameters: {
+        customerNumber: "{{n2.CustomerNumber}}",
+        orderNumber: "{{n3.OrderNumber}}",
+        productName: "Arbeitsschuhe Rot S3",
+        freeReturnShipping: "true"
+      }
+    }
+  ];
+}
+
+function loadNodeLibraryFromStorage() {
+  try {
+    const sBuffyRaw = window.localStorage.getItem("agentSuite.nodeLibrary.v1");
+    if (sBuffyRaw) {
+      const parsed = JSON.parse(sBuffyRaw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fallback auf Standardbibliothek bei blockiertem Storage
+  }
+  return createDefaultNodeLibrary();
+}
+
+function persistNodeLibrary() {
+  try {
+    window.localStorage.setItem("agentSuite.nodeLibrary.v1", JSON.stringify(state.nodeLibrary));
+  } catch {
+    // Storage-Fehler im Private-Mode still tolerieren
+  }
+}
+
 const state = {
   online: false,
+  librarySidebarOpen: true,
+  nodeLibrary: loadNodeLibraryFromStorage(),
   workflowGraph: createDefaultWorkflowGraph(),
   selectedNodeId: "n2",
   pendingSourcePort: null,
@@ -1038,6 +1144,445 @@ function initEventBindings() {
   });
   document.getElementById("runRedTeamBtn").addEventListener("click", runRedTeamSuite);
   document.getElementById("saveErpProfileBtn").addEventListener("click", saveErpProfile);
+
+  // Node-Bibliothek Sidebar (Canvas) & Admin-Tab
+  document.getElementById("toggleLibrarySidebarBtn").addEventListener("click", toggleLibrarySidebar);
+  document.getElementById("openQuickLibBtn").addEventListener("click", () => {
+    document.getElementById("quickLibPanel").classList.toggle("hidden");
+  });
+  document.getElementById("quickCreateLibraryNodeBtn").addEventListener("click", quickCreateLibraryNode);
+  document.getElementById("wfLibSearchInput").addEventListener("input", renderNodeLibrary);
+  document.getElementById("wfLibGroupFilter").addEventListener("change", renderNodeLibrary);
+
+  document.getElementById("libTypeSelect").addEventListener("change", syncLibraryFormVisibility);
+  document.getElementById("saveLibraryNodeBtn").addEventListener("click", saveLibraryNodeTemplate);
+  document.getElementById("resetLibraryFormBtn").addEventListener("click", resetLibraryForm);
+  document.getElementById("libAdminSearchInput").addEventListener("input", renderNodeLibrary);
+  document.getElementById("libAdminGroupFilter").addEventListener("change", renderNodeLibrary);
+  document.getElementById("renameGroupBtn").addEventListener("click", renameLibraryGroup);
+}
+
+function getUniqueLibraryGroups() {
+  const set = new Set(state.nodeLibrary.map((item) => item.groupName || "Allgemein"));
+  return Array.from(set).sort((a, b) => a.localeCompare(b, "de"));
+}
+
+function toggleLibrarySidebar() {
+  state.librarySidebarOpen = !state.librarySidebarOpen;
+  const workspace = document.getElementById("wfWorkspaceGrid");
+  const sidebar = document.getElementById("wfLibrarySidebar");
+  workspace.classList.toggle("n8n-workspace-with-lib", state.librarySidebarOpen);
+  sidebar.classList.toggle("hidden", !state.librarySidebarOpen);
+}
+
+function insertLibraryNodeOnCanvas(template) {
+  const iBuffyNext = state.workflowGraph.nodes.length + 1;
+  const sBuffyId = `n${iBuffyNext}-${Date.now().toString().slice(-3)}`;
+  const xOffset = 36 + ((iBuffyNext - 1) % 4) * 215;
+  const yOffset = 36 + Math.floor((iBuffyNext - 1) / 4) * 160;
+
+  const newNode = {
+    id: sBuffyId,
+    type: template.nodeType,
+    label: template.label,
+    x: xOffset,
+    y: yOffset
+  };
+  if (template.action) {
+    newNode.action = template.action;
+  }
+  if (template.sqlQuery) {
+    newNode.sqlQuery = template.sqlQuery;
+  }
+  if (template.promptTemplate) {
+    newNode.promptTemplate = template.promptTemplate;
+  }
+  if (template.conditionContains) {
+    newNode.conditionContains = template.conditionContains;
+  }
+  if (template.parameters) {
+    newNode.parameters = JSON.parse(JSON.stringify(template.parameters));
+  }
+
+  state.workflowGraph.nodes.push(newNode);
+  state.selectedNodeId = sBuffyId;
+  document.getElementById("wfConnectHint").textContent =
+    `Vorlage '${template.label}' aus Gruppe '${template.groupName}' als ${sBuffyId} auf Canvas eingefügt.`;
+  renderWorkflowBuilder();
+}
+
+function syncLibraryGroupSelects() {
+  const groups = getUniqueLibraryGroups();
+  const datalist = document.getElementById("libGroupOptions");
+  datalist.replaceChildren();
+  groups.forEach((g) => {
+    const opt = document.createElement("option");
+    opt.value = g;
+    datalist.appendChild(opt);
+  });
+
+  ["wfLibGroupFilter", "libAdminGroupFilter"].forEach((selectId) => {
+    const select = document.getElementById(selectId);
+    const sBuffyPrev = select.value || "ALL";
+    select.replaceChildren();
+    const allOpt = document.createElement("option");
+    allOpt.value = "ALL";
+    allOpt.textContent = "Alle Gruppen";
+    select.appendChild(allOpt);
+    groups.forEach((g) => {
+      const opt = document.createElement("option");
+      opt.value = g;
+      opt.textContent = g;
+      select.appendChild(opt);
+    });
+    select.value = groups.includes(sBuffyPrev) ? sBuffyPrev : "ALL";
+  });
+}
+
+function filterLibraryItems(searchText, groupFilter) {
+  const sBuffySearch = (searchText || "").trim().toLowerCase();
+  return state.nodeLibrary.filter((item) => {
+    const groupOk = groupFilter === "ALL" || item.groupName === groupFilter;
+    if (!groupOk) {
+      return false;
+    }
+    if (!sBuffySearch) {
+      return true;
+    }
+    return (
+      item.label.toLowerCase().includes(sBuffySearch) ||
+      item.groupName.toLowerCase().includes(sBuffySearch) ||
+      item.nodeType.toLowerCase().includes(sBuffySearch)
+    );
+  });
+}
+
+function groupByGroupName(items) {
+  const map = new Map();
+  items.forEach((item) => {
+    const sBuffyGroup = item.groupName || "Allgemein";
+    if (!map.has(sBuffyGroup)) {
+      map.set(sBuffyGroup, []);
+    }
+    map.get(sBuffyGroup).push(item);
+  });
+  return map;
+}
+
+function renderNodeLibrary() {
+  syncLibraryGroupSelects();
+
+  // 1. Canvas-Seitenleiste rendern
+  const sidebarSearch = document.getElementById("wfLibSearchInput").value;
+  const sidebarGroup = document.getElementById("wfLibGroupFilter").value || "ALL";
+  const sidebarContainer = document.getElementById("wfLibGroupsContainer");
+  sidebarContainer.replaceChildren();
+
+  const groupedSidebar = groupByGroupName(filterLibraryItems(sidebarSearch, sidebarGroup));
+  if (groupedSidebar.size === 0) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "Keine passenden Nodes gefunden.";
+    sidebarContainer.appendChild(empty);
+  } else {
+    groupedSidebar.forEach((items, groupName) => {
+      const box = document.createElement("div");
+      box.className = "lib-group-box";
+      const title = document.createElement("div");
+      title.className = "lib-group-title";
+      title.textContent = `${groupName} (${items.length})`;
+      box.appendChild(title);
+
+      items.forEach((tpl) => {
+        const row = document.createElement("div");
+        row.className = "lib-node-item";
+        const meta = document.createElement("div");
+        meta.className = "lib-node-meta";
+        const lbl = document.createElement("span");
+        lbl.textContent = tpl.label;
+        const tp = document.createElement("span");
+        tp.className = "lib-node-type";
+        tp.textContent = tpl.nodeType;
+        meta.appendChild(lbl);
+        meta.appendChild(tp);
+
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "btn-secondary";
+        addBtn.textContent = "+";
+        addBtn.title = "Auf Canvas einfügen";
+        addBtn.addEventListener("click", () => insertLibraryNodeOnCanvas(tpl));
+
+        row.appendChild(meta);
+        row.appendChild(addBtn);
+        box.appendChild(row);
+      });
+      sidebarContainer.appendChild(box);
+    });
+  }
+
+  // 2. Dedizierter Admin-Tab "Node-Bibliothek" rendern
+  const adminSearch = document.getElementById("libAdminSearchInput").value;
+  const adminGroup = document.getElementById("libAdminGroupFilter").value || "ALL";
+  const adminContainer = document.getElementById("libAdminListContainer");
+  adminContainer.replaceChildren();
+
+  const groupedAdmin = groupByGroupName(filterLibraryItems(adminSearch, adminGroup));
+  groupedAdmin.forEach((items, groupName) => {
+    const box = document.createElement("div");
+    box.className = "lib-group-box";
+    const title = document.createElement("div");
+    title.className = "lib-group-title";
+    title.textContent = `${groupName} (${items.length} Vorlagen)`;
+    box.appendChild(title);
+
+    items.forEach((tpl) => {
+      const row = document.createElement("div");
+      row.className = "lib-node-item";
+      const meta = document.createElement("div");
+      meta.className = "lib-node-meta";
+      const lbl = document.createElement("strong");
+      lbl.textContent = tpl.label;
+      const tp = document.createElement("span");
+      tp.className = "lib-node-type";
+      tp.textContent = `${tpl.nodeType} | Key: ${tpl.templateKey}`;
+      meta.appendChild(lbl);
+      meta.appendChild(tp);
+
+      const actions = document.createElement("div");
+      actions.className = "lib-admin-actions";
+
+      const useBtn = document.createElement("button");
+      useBtn.type = "button";
+      useBtn.className = "btn-secondary";
+      useBtn.textContent = "In Workflow";
+      useBtn.addEventListener("click", () => {
+        insertLibraryNodeOnCanvas(tpl);
+        const wfTab = document.querySelector('.tab-btn[data-tab="workflows"]');
+        if (wfTab) {
+          wfTab.click();
+        }
+      });
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn-secondary";
+      editBtn.textContent = "Bearbeiten";
+      editBtn.addEventListener("click", () => loadLibraryTemplateIntoForm(tpl));
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-secondary";
+      delBtn.textContent = "Löschen";
+      delBtn.addEventListener("click", () => deleteLibraryTemplate(tpl.id));
+
+      actions.appendChild(useBtn);
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+
+      row.appendChild(meta);
+      row.appendChild(actions);
+      box.appendChild(row);
+    });
+    adminContainer.appendChild(box);
+  });
+}
+
+function syncLibraryFormVisibility() {
+  const sBuffyType = document.getElementById("libTypeSelect").value;
+  document.getElementById("libActionGroup").classList.toggle("hidden", sBuffyType !== "action");
+  document.getElementById("libSqlGroup").classList.toggle("hidden", sBuffyType !== "sql_query");
+  document.getElementById("libPromptGroup").classList.toggle("hidden", sBuffyType !== "ai_step");
+  document.getElementById("libConditionGroup").classList.toggle("hidden", sBuffyType !== "condition");
+  document.getElementById("libParamsGroup").classList.toggle(
+    "hidden",
+    !["action", "sql_query", "trigger"].includes(sBuffyType)
+  );
+}
+
+function loadLibraryTemplateIntoForm(tpl) {
+  document.getElementById("libFormTitle").textContent = `Vorlage bearbeiten: ${tpl.label}`;
+  document.getElementById("libEditIdInput").value = String(tpl.id);
+  document.getElementById("libLabelInput").value = tpl.label || "";
+  document.getElementById("libGroupInput").value = tpl.groupName || "Allgemein";
+  document.getElementById("libTypeSelect").value = tpl.nodeType || "action";
+  document.getElementById("libActionSelect").value = tpl.action || "Erp.GetCustomerSummary";
+  document.getElementById("libSqlInput").value = tpl.sqlQuery || "";
+  document.getElementById("libPromptInput").value = tpl.promptTemplate || "";
+  document.getElementById("libParamsInput").value = JSON.stringify(tpl.parameters || {}, null, 2);
+  document.getElementById("libConditionInput").value = tpl.conditionContains || "";
+  syncLibraryFormVisibility();
+}
+
+function resetLibraryForm() {
+  document.getElementById("libFormTitle").textContent = "Node-Vorlage erstellen / bearbeiten";
+  document.getElementById("libEditIdInput").value = "";
+  document.getElementById("libLabelInput").value = "";
+  document.getElementById("libGroupInput").value = "";
+  document.getElementById("libTypeSelect").value = "sql_query";
+  document.getElementById("libSqlInput").value = "";
+  document.getElementById("libPromptInput").value = "";
+  document.getElementById("libParamsInput").value = "{}";
+  document.getElementById("libConditionInput").value = "";
+  syncLibraryFormVisibility();
+}
+
+async function saveLibraryNodeTemplate() {
+  await withBusyButton("saveLibraryNodeBtn", async () => {
+    const sBuffyEditId = document.getElementById("libEditIdInput").value.trim();
+    const sBuffyLabel = document.getElementById("libLabelInput").value.trim();
+    const sBuffyGroup = document.getElementById("libGroupInput").value.trim() || "Allgemein";
+    const sBuffyType = document.getElementById("libTypeSelect").value;
+    const sBuffyParamsRaw = document.getElementById("libParamsInput").value.trim();
+    const status = document.getElementById("libStatusMessage");
+
+    if (!sBuffyLabel) {
+      status.textContent = "Hinweis: Bitte einen Namen/Titel für die Node-Vorlage eingeben.";
+      return;
+    }
+
+    let parsedParams = {};
+    try {
+      parsedParams = sBuffyParamsRaw ? JSON.parse(sBuffyParamsRaw) : {};
+    } catch {
+      status.textContent = "Fehler: Ungültiges Parameter-JSON.";
+      return;
+    }
+
+    const sBuffySql = document.getElementById("libSqlInput").value.trim();
+    if (sBuffyType === "sql_query" && !sBuffySql.toUpperCase().startsWith("SELECT ")) {
+      status.textContent = "Fehler: SQL-Vorlagen müssen eine schreibgeschützte SELECT-Abfrage sein.";
+      return;
+    }
+
+    const templateObj = {
+      id: sBuffyEditId ? Number(sBuffyEditId) : Date.now(),
+      templateKey: `tpl-${sBuffyLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString().slice(-4)}`,
+      label: sBuffyLabel,
+      groupName: sBuffyGroup,
+      nodeType: sBuffyType,
+      action: sBuffyType === "action" ? document.getElementById("libActionSelect").value : null,
+      sqlQuery: sBuffyType === "sql_query" ? sBuffySql : null,
+      promptTemplate: sBuffyType === "ai_step" ? document.getElementById("libPromptInput").value.trim() : null,
+      parameters: parsedParams,
+      conditionContains: sBuffyType === "condition" ? document.getElementById("libConditionInput").value.trim() : null
+    };
+
+    if (sBuffyEditId) {
+      const iBuffyIdx = state.nodeLibrary.findIndex((t) => String(t.id) === sBuffyEditId);
+      if (iBuffyIdx >= 0) {
+        templateObj.templateKey = state.nodeLibrary[iBuffyIdx].templateKey;
+        state.nodeLibrary[iBuffyIdx] = templateObj;
+      }
+      status.textContent = `Node-Vorlage '${sBuffyLabel}' aktualisiert.`;
+    } else {
+      state.nodeLibrary.push(templateObj);
+      status.textContent = `Node-Vorlage '${sBuffyLabel}' in Gruppe '${sBuffyGroup}' angelegt.`;
+    }
+
+    persistNodeLibrary();
+    renderNodeLibrary();
+
+    if (state.online) {
+      try {
+        const sBuffyUrl = sBuffyEditId
+          ? `${getApiBase()}/api/node-library/${encodeURIComponent(sBuffyEditId)}`
+          : `${getApiBase()}/api/node-library`;
+        await fetch(sBuffyUrl, {
+          method: sBuffyEditId ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            templateKey: templateObj.templateKey,
+            label: templateObj.label,
+            groupName: templateObj.groupName,
+            nodeType: templateObj.nodeType,
+            action: templateObj.action,
+            sqlQuery: templateObj.sqlQuery,
+            promptTemplate: templateObj.promptTemplate,
+            parametersJson: JSON.stringify(templateObj.parameters || {}),
+            conditionContains: templateObj.conditionContains
+          })
+        });
+      } catch (err) {
+        status.textContent = `Lokal gespeichert, aber Backend-Sync fehlgeschlagen: ${err.message}`;
+      }
+    }
+    resetLibraryForm();
+  });
+}
+
+async function deleteLibraryTemplate(templateId) {
+  state.nodeLibrary = state.nodeLibrary.filter((t) => t.id !== templateId);
+  persistNodeLibrary();
+  renderNodeLibrary();
+  document.getElementById("libStatusMessage").textContent = "Node-Vorlage gelöscht.";
+
+  if (state.online) {
+    try {
+      await fetch(`${getApiBase()}/api/node-library/${encodeURIComponent(templateId)}`, {
+        method: "DELETE"
+      });
+    } catch {
+      // Offline/Fehler tolerieren
+    }
+  }
+}
+
+function renameLibraryGroup() {
+  const sBuffySelectedGroup = document.getElementById("libAdminGroupFilter").value;
+  const sBuffyNewName = document.getElementById("libRenameGroupInput").value.trim();
+  const status = document.getElementById("libStatusMessage");
+  if (sBuffySelectedGroup === "ALL" || !sBuffyNewName) {
+    status.textContent = "Hinweis: Bitte erst eine konkrete Gruppe auswählen und den neuen Gruppennamen eingeben.";
+    return;
+  }
+
+  let iBuffyUpdated = 0;
+  state.nodeLibrary.forEach((tpl) => {
+    if (tpl.groupName === sBuffySelectedGroup) {
+      tpl.groupName = sBuffyNewName;
+      iBuffyUpdated += 1;
+    }
+  });
+  persistNodeLibrary();
+  document.getElementById("libAdminGroupFilter").value = sBuffyNewName;
+  document.getElementById("libRenameGroupInput").value = "";
+  renderNodeLibrary();
+  status.textContent = `Gruppe '${sBuffySelectedGroup}' nach '${sBuffyNewName}' umbenannt (${iBuffyUpdated} Vorlagen).`;
+}
+
+function quickCreateLibraryNode() {
+  const sBuffyLabel = document.getElementById("quickLibLabelInput").value.trim();
+  const sBuffyGroup = document.getElementById("quickLibGroupInput").value.trim() || "Schnellerstellung";
+  const sBuffyType = document.getElementById("quickLibTypeSelect").value;
+  const sBuffyContent = document.getElementById("quickLibContentInput").value.trim();
+  const hint = document.getElementById("wfConnectHint");
+
+  if (!sBuffyLabel) {
+    hint.textContent = "Hinweis: Bitte Titel für die Schnell-Node eingeben.";
+    return;
+  }
+
+  const tpl = {
+    id: Date.now(),
+    templateKey: `quick-${Date.now().toString().slice(-6)}`,
+    label: sBuffyLabel,
+    groupName: sBuffyGroup,
+    nodeType: sBuffyType,
+    action: sBuffyType === "action" ? (sBuffyContent || "Erp.GetCustomerSummary") : null,
+    sqlQuery: sBuffyType === "sql_query" ? (sBuffyContent || "SELECT Id, CustomerNumber, CompanyName FROM Customers") : null,
+    promptTemplate: sBuffyType === "ai_step" ? (sBuffyContent || "Prüfe {{prev.output}}") : null,
+    conditionContains: sBuffyType === "condition" ? (sBuffyContent || "KD-10002") : null,
+    parameters: {}
+  };
+
+  state.nodeLibrary.push(tpl);
+  persistNodeLibrary();
+  renderNodeLibrary();
+  insertLibraryNodeOnCanvas(tpl);
+  document.getElementById("quickLibLabelInput").value = "";
+  document.getElementById("quickLibContentInput").value = "";
+  document.getElementById("quickLibPanel").classList.add("hidden");
 }
 
 function applyUrlPreviewState() {
@@ -1070,6 +1615,8 @@ function applyUrlPreviewState() {
 document.addEventListener("DOMContentLoaded", () => {
   initTabs();
   initEventBindings();
+  syncLibraryFormVisibility();
+  renderNodeLibrary();
   renderWorkflowBuilder();
   renderCustomTools();
   renderSecurityLists();

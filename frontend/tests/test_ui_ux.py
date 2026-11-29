@@ -14,8 +14,8 @@ class FrontendUiUxTests(unittest.TestCase):
         index_html = (frontend_dir / "index.html").read_text(encoding="utf-8")
         app_js = (frontend_dir / "app.js").read_text(encoding="utf-8")
 
-        # Alle 5 Haupt-Tabs vorhanden
-        for sBuffyTab in ("chat", "workflows", "tools", "security", "erp"):
+        # Alle 6 Haupt-Tabs vorhanden (inkl. Node-Bibliothek)
+        for sBuffyTab in ("chat", "workflows", "library", "tools", "security", "erp"):
             self.assertIn(f'data-tab="{sBuffyTab}"', index_html)
             self.assertIn(f'id="tab-{sBuffyTab}"', index_html)
 
@@ -28,9 +28,26 @@ class FrontendUiUxTests(unittest.TestCase):
         self.assertIn("X-AgentSuite-Operator-Key", app_js)
         self.assertIn("Hinweis:", app_js)
 
-        # n8n-artiger Node-Graph Workflow-Builder (inkl. SQL-Abfrage & KI-Prüfung)
-        for sBuffyN8nId in ("wfCanvas", "wfEdgesSvg", "wfNodeInspector", "addConditionNodeBtn", "addSqlNodeBtn", "addAiNodeBtn", "loadShoesPresetBtn", "nodeSqlInput", "nodePromptInput"):
+        # n8n-artiger Node-Graph Workflow-Builder + Wiederverwendbare Node-Bibliothek
+        for sBuffyN8nId in (
+            "wfCanvas",
+            "wfEdgesSvg",
+            "wfNodeInspector",
+            "addConditionNodeBtn",
+            "addSqlNodeBtn",
+            "addAiNodeBtn",
+            "loadShoesPresetBtn",
+            "nodeSqlInput",
+            "nodePromptInput",
+            "wfLibrarySidebar",
+            "toggleLibrarySidebarBtn",
+            "quickCreateLibraryNodeBtn",
+            "saveLibraryNodeBtn",
+            "renameGroupBtn",
+        ):
             self.assertIn(sBuffyN8nId, index_html)
+        self.assertIn("createDefaultNodeLibrary", app_js)
+        self.assertIn("insertLibraryNodeOnCanvas", app_js)
         self.assertIn("createDefaultWorkflowGraph", app_js)
         self.assertIn("createShoesReturnGraph", app_js)
         self.assertIn("connectPendingPortTo", app_js)

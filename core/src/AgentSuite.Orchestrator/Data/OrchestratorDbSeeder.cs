@@ -94,6 +94,87 @@ public static class OrchestratorDbSeeder
             IsActive = true
         });
 
+        context.WorkflowNodeTemplates.AddRange(
+            new WorkflowNodeTemplate
+            {
+                TemplateKey = "sql-find-customer-orders",
+                Label = "SQL: Kunde & Bestellungen finden",
+                GroupName = "ERP-Abfragen",
+                NodeType = "sql_query",
+                SqlQuery = "SELECT c.Id AS CustomerId, c.CustomerNumber, o.OrderNumber FROM Customers c JOIN Orders o ON o.CustomerId = c.Id WHERE c.CompanyName LIKE @customer",
+                ParametersJson = "{\"customer\":\"%{{n1.customer}}%\"}",
+                CreatedAt = new DateTime(2026, 11, 29, 10, 00, 00, DateTimeKind.Utc)
+            },
+            new WorkflowNodeTemplate
+            {
+                TemplateKey = "sql-filter-order-items-by-product",
+                Label = "SQL: Bestellte Artikel filtern",
+                GroupName = "ERP-Abfragen",
+                NodeType = "sql_query",
+                SqlQuery = "SELECT o.OrderNumber, p.Name, oi.LineTotalNet, dn.DeliveryDate FROM Orders o JOIN OrderItems oi ON oi.OrderId = o.Id JOIN Products p ON p.Id = oi.ProductId JOIN DeliveryNotes dn ON dn.OrderId = o.Id WHERE o.CustomerId = @customerId AND p.Name LIKE @product",
+                ParametersJson = "{\"customerId\":\"{{n2.CustomerId}}\",\"product\":\"%Rot%\"}",
+                CreatedAt = new DateTime(2026, 11, 29, 10, 00, 00, DateTimeKind.Utc)
+            },
+            new WorkflowNodeTemplate
+            {
+                TemplateKey = "erp-open-dunning-invoices",
+                Label = "ERP: Offene Mahnstufen abrufen",
+                GroupName = "ERP-Abfragen",
+                NodeType = "action",
+                Action = "Erp.GetOpenInvoicesByDunningLevel",
+                ParametersJson = "{\"minDunningLevel\":\"2\"}",
+                CreatedAt = new DateTime(2026, 11, 29, 10, 00, 00, DateTimeKind.Utc)
+            },
+            new WorkflowNodeTemplate
+            {
+                TemplateKey = "ai-check-return-rules",
+                Label = "KI: Retourenfrist & Gratis-Versand",
+                GroupName = "KI & Wiki",
+                NodeType = "ai_step",
+                PromptTemplate = "Prüfe Retourenfrist (30 Tage) & Gratis-Rückversand (>=100 EUR) gegen Wiki für: {{prev.output}}",
+                ParametersJson = "{}",
+                CreatedAt = new DateTime(2026, 11, 29, 10, 00, 00, DateTimeKind.Utc)
+            },
+            new WorkflowNodeTemplate
+            {
+                TemplateKey = "wiki-search-guides",
+                Label = "Wiki: Prozessanleitung suchen",
+                GroupName = "KI & Wiki",
+                NodeType = "action",
+                Action = "Wiki.SearchProcessGuides",
+                ParametersJson = "{\"query\":\"Mahnwesen\"}",
+                CreatedAt = new DateTime(2026, 11, 29, 10, 00, 00, DateTimeKind.Utc)
+            },
+            new WorkflowNodeTemplate
+            {
+                TemplateKey = "if-return-eligible",
+                Label = "IF: Retoure zulässig?",
+                GroupName = "Logik & Sicherheit",
+                NodeType = "condition",
+                ConditionContains = "\"eligible\":true",
+                ParametersJson = "{}",
+                CreatedAt = new DateTime(2026, 11, 29, 10, 00, 00, DateTimeKind.Utc)
+            },
+            new WorkflowNodeTemplate
+            {
+                TemplateKey = "hitl-approval-gate",
+                Label = "Freigabe-Gate (Operator)",
+                GroupName = "Logik & Sicherheit",
+                NodeType = "approval",
+                ParametersJson = "{}",
+                CreatedAt = new DateTime(2026, 11, 29, 10, 00, 00, DateTimeKind.Utc)
+            },
+            new WorkflowNodeTemplate
+            {
+                TemplateKey = "shipping-create-return-label",
+                Label = "Dummy-Retourenlabel erzeugen",
+                GroupName = "Versand & Aktionen",
+                NodeType = "action",
+                Action = "Shipping.CreateReturnLabel",
+                ParametersJson = "{\"customerNumber\":\"{{n2.CustomerNumber}}\",\"orderNumber\":\"{{n3.OrderNumber}}\",\"productName\":\"Arbeitsschuhe Rot S3\",\"freeReturnShipping\":\"true\"}",
+                CreatedAt = new DateTime(2026, 11, 29, 10, 00, 00, DateTimeKind.Utc)
+            });
+
         await context.SaveChangesAsync(cancellationToken);
     }
 }

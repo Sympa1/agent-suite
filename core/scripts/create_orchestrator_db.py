@@ -74,6 +74,20 @@ CREATE TABLE IF NOT EXISTS SecurityAuditLogs (
     Allowed INTEGER NOT NULL,
     Detail TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS WorkflowNodeTemplates (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    TemplateKey TEXT NOT NULL UNIQUE,
+    Label TEXT NOT NULL,
+    GroupName TEXT NOT NULL,
+    NodeType TEXT NOT NULL,
+    Action TEXT NULL,
+    SqlQuery TEXT NULL,
+    PromptTemplate TEXT NULL,
+    ParametersJson TEXT NOT NULL,
+    ConditionContains TEXT NULL,
+    CreatedAt TEXT NOT NULL
+);
 """
 
 
@@ -173,13 +187,128 @@ def seed_orchestrator_db(db_path: Path) -> Dict[str, int]:
                 ),
             )
 
+            cursor.executemany(
+                """
+                INSERT INTO WorkflowNodeTemplates (
+                    Id, TemplateKey, Label, GroupName, NodeType, Action, SqlQuery,
+                    PromptTemplate, ParametersJson, ConditionContains, CreatedAt
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        1,
+                        "sql-find-customer-orders",
+                        "SQL: Kunde & Bestellungen finden",
+                        "ERP-Abfragen",
+                        "sql_query",
+                        None,
+                        "SELECT c.Id AS CustomerId, c.CustomerNumber, o.OrderNumber FROM Customers c JOIN Orders o ON o.CustomerId = c.Id WHERE c.CompanyName LIKE @customer",
+                        None,
+                        '{"customer":"%{{n1.customer}}%"}',
+                        None,
+                        "2026-11-29T10:00:00Z",
+                    ),
+                    (
+                        2,
+                        "sql-filter-order-items-by-product",
+                        "SQL: Bestellte Artikel filtern",
+                        "ERP-Abfragen",
+                        "sql_query",
+                        None,
+                        "SELECT o.OrderNumber, p.Name, oi.LineTotalNet, dn.DeliveryDate FROM Orders o JOIN OrderItems oi ON oi.OrderId = o.Id JOIN Products p ON p.Id = oi.ProductId JOIN DeliveryNotes dn ON dn.OrderId = o.Id WHERE o.CustomerId = @customerId AND p.Name LIKE @product",
+                        None,
+                        '{"customerId":"{{n2.CustomerId}}","product":"%Rot%"}',
+                        None,
+                        "2026-11-29T10:00:00Z",
+                    ),
+                    (
+                        3,
+                        "erp-open-dunning-invoices",
+                        "ERP: Offene Mahnstufen abrufen",
+                        "ERP-Abfragen",
+                        "action",
+                        "Erp.GetOpenInvoicesByDunningLevel",
+                        None,
+                        None,
+                        '{"minDunningLevel":"2"}',
+                        None,
+                        "2026-11-29T10:00:00Z",
+                    ),
+                    (
+                        4,
+                        "ai-check-return-rules",
+                        "KI: Retourenfrist & Gratis-Versand",
+                        "KI & Wiki",
+                        "ai_step",
+                        None,
+                        None,
+                        "Prüfe Retourenfrist (30 Tage) & Gratis-Rückversand (>=100 EUR) gegen Wiki für: {{prev.output}}",
+                        "{}",
+                        None,
+                        "2026-11-29T10:00:00Z",
+                    ),
+                    (
+                        5,
+                        "wiki-search-guides",
+                        "Wiki: Prozessanleitung suchen",
+                        "KI & Wiki",
+                        "action",
+                        "Wiki.SearchProcessGuides",
+                        None,
+                        None,
+                        '{"query":"Mahnwesen"}',
+                        None,
+                        "2026-11-29T10:00:00Z",
+                    ),
+                    (
+                        6,
+                        "if-return-eligible",
+                        "IF: Retoure zulässig?",
+                        "Logik & Sicherheit",
+                        "condition",
+                        None,
+                        None,
+                        None,
+                        "{}",
+                        '"eligible":true',
+                        "2026-11-29T10:00:00Z",
+                    ),
+                    (
+                        7,
+                        "hitl-approval-gate",
+                        "Freigabe-Gate (Operator)",
+                        "Logik & Sicherheit",
+                        "approval",
+                        None,
+                        None,
+                        None,
+                        "{}",
+                        None,
+                        "2026-11-29T10:00:00Z",
+                    ),
+                    (
+                        8,
+                        "shipping-create-return-label",
+                        "Dummy-Retourenlabel erzeugen",
+                        "Versand & Aktionen",
+                        "action",
+                        "Shipping.CreateReturnLabel",
+                        None,
+                        None,
+                        '{"customerNumber":"{{n2.CustomerNumber}}","orderNumber":"{{n3.OrderNumber}}","productName":"Arbeitsschuhe Rot S3","freeReturnShipping":"true"}',
+                        None,
+                        "2026-11-29T10:00:00Z",
+                    ),
+                ],
+            )
+
         return collect_counts(connection)
     finally:
         connection.close()
 
 
 def collect_counts(connection: sqlite3.Connection) -> Dict[str, int]:
-    """Ermittelt die Datensatzanzahl aller 6 Orchestrator-Tabellen ohne dynamisches SQL."""
+    """Ermittelt die Datensatzanzahl aller 7 Orchestrator-Tabellen ohne dynamisches SQL."""
     table_queries: Dict[str, str] = {
         "ErpConnectionProfiles": "SELECT COUNT(*) FROM ErpConnectionProfiles",
         "AgentPersonas": "SELECT COUNT(*) FROM AgentPersonas",
@@ -187,6 +316,7 @@ def collect_counts(connection: sqlite3.Connection) -> Dict[str, int]:
         "CustomToolDefinitions": "SELECT COUNT(*) FROM CustomToolDefinitions",
         "ExternalMcpServers": "SELECT COUNT(*) FROM ExternalMcpServers",
         "SecurityAuditLogs": "SELECT COUNT(*) FROM SecurityAuditLogs",
+        "WorkflowNodeTemplates": "SELECT COUNT(*) FROM WorkflowNodeTemplates",
     }
     counts: Dict[str, int] = {}
     for sBuffyTable, sBuffyQuery in table_queries.items():

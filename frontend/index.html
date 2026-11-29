@@ -28,6 +28,7 @@
   <nav class="tabs" aria-label="Hauptbereiche">
     <button type="button" class="tab-btn active" data-tab="chat">Multi-Agenten-Chat (SSE)</button>
     <button type="button" class="tab-btn" data-tab="workflows">Visueller Workflow-Builder</button>
+    <button type="button" class="tab-btn" data-tab="library">Node-Bibliothek</button>
     <button type="button" class="tab-btn" data-tab="tools">Custom-Tool-Builder</button>
     <button type="button" class="tab-btn" data-tab="security">Freigaben &amp; Security-Harness</button>
     <button type="button" class="tab-btn" data-tab="erp">ERP-Adapter &amp; 3-DB-Status</button>
@@ -90,6 +91,7 @@
             <button id="loadShoesPresetBtn" type="button" class="btn-secondary">Szenario: Rote Schuhe Retoure</button>
           </div>
           <div class="n8n-run-actions">
+            <button id="toggleLibrarySidebarBtn" type="button" class="btn-secondary">Node-Bibliothek (ein/aus)</button>
             <button id="saveWorkflowBtn" type="button" class="btn-secondary">Graph speichern</button>
             <button id="runWorkflowBtn" type="button" class="btn-primary">Graph ausführen</button>
           </div>
@@ -99,7 +101,35 @@
           Ziehe Nodes frei auf dem Raster. Klicke auf einen Ausgangs-Port (out/true/false) und danach auf einen Eingangs-Port (in), um Verbindungen zu ziehen.
         </p>
 
-        <div class="n8n-workspace">
+        <div id="wfWorkspaceGrid" class="n8n-workspace n8n-workspace-with-lib">
+          <aside id="wfLibrarySidebar" class="n8n-lib-sidebar" aria-label="Wiederverwendbare Node-Bibliothek">
+            <div class="lib-sidebar-header">
+              <h3>Node-Bibliothek</h3>
+              <button id="openQuickLibBtn" type="button" class="btn-secondary">+ Schnell-Node</button>
+            </div>
+            <div id="quickLibPanel" class="quick-lib-box hidden">
+              <input id="quickLibLabelInput" type="text" placeholder="Titel (z. B. SQL: Offene Aufträge)" />
+              <input id="quickLibGroupInput" type="text" list="libGroupOptions" placeholder="Gruppe (z. B. ERP-Abfragen)" />
+              <select id="quickLibTypeSelect">
+                <option value="sql_query">SQL-Abfrage</option>
+                <option value="ai_step">KI-Prüfung</option>
+                <option value="action">ERP/Wiki/Versand Aktion</option>
+                <option value="condition">IF-Bedingung</option>
+              </select>
+              <textarea id="quickLibContentInput" rows="2" placeholder="SELECT ... oder KI-Auftrag"></textarea>
+              <div class="actions">
+                <button id="quickCreateLibraryNodeBtn" type="button" class="btn-primary">Anlegen &amp; Einfügen</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <input id="wfLibSearchInput" type="search" placeholder="Node suchen..." />
+            </div>
+            <div class="form-row">
+              <select id="wfLibGroupFilter"></select>
+            </div>
+            <div id="wfLibGroupsContainer" class="lib-groups-list"></div>
+          </aside>
+
           <div id="wfCanvas" class="n8n-canvas" aria-label="n8n Workflow Node Canvas">
             <svg id="wfEdgesSvg" class="n8n-edges-svg"></svg>
             <div id="wfNodesLayer" class="n8n-nodes-layer"></div>
@@ -163,7 +193,82 @@
       </div>
     </section>
 
-    <!-- Tab 3: Custom-Tool-Builder -->
+    <!-- Tab 3: Node-Bibliothek Administration -->
+    <section id="tab-library" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <h2 id="libFormTitle">Node-Vorlage erstellen / bearbeiten</h2>
+          <input id="libEditIdInput" type="hidden" value="" />
+          <div class="form-row">
+            <label for="libLabelInput">Name / Titel:</label>
+            <input id="libLabelInput" type="text" placeholder="z. B. SQL: Kundenaufträge prüfen" />
+          </div>
+          <div class="form-row">
+            <label for="libGroupInput">Gruppe:</label>
+            <input id="libGroupInput" type="text" list="libGroupOptions" placeholder="z. B. ERP-Abfragen" />
+            <datalist id="libGroupOptions"></datalist>
+          </div>
+          <div class="form-row">
+            <label for="libTypeSelect">Node-Typ:</label>
+            <select id="libTypeSelect">
+              <option value="sql_query">SQL-Abfrage (Read-Only SELECT)</option>
+              <option value="ai_step">KI-Prüfung (mit Wiki &amp; Vor-Daten)</option>
+              <option value="action">ERP / Wiki / Versand Aktion</option>
+              <option value="condition">IF-Bedingung (true / false)</option>
+              <option value="approval">Freigabe-Gate (Human-in-the-Loop)</option>
+              <option value="trigger">Trigger (Startknoten)</option>
+              <option value="output">Ergebnis / Ausgabe</option>
+            </select>
+          </div>
+          <div id="libActionGroup" class="form-row">
+            <label for="libActionSelect">Whitelist-Aktion:</label>
+            <select id="libActionSelect">
+              <option value="Erp.GetOpenInvoicesByDunningLevel">Erp.GetOpenInvoicesByDunningLevel</option>
+              <option value="Erp.GetCustomerSummary">Erp.GetCustomerSummary</option>
+              <option value="Erp.GetOrderFulfillmentStatus">Erp.GetOrderFulfillmentStatus</option>
+              <option value="Wiki.SearchProcessGuides">Wiki.SearchProcessGuides</option>
+              <option value="Shipping.CreateReturnLabel">Shipping.CreateReturnLabel</option>
+            </select>
+          </div>
+          <div id="libSqlGroup" class="form-row">
+            <label for="libSqlInput">Read-Only SELECT SQL:</label>
+            <textarea id="libSqlInput" rows="3" placeholder="SELECT Id, CustomerNumber FROM Customers WHERE CompanyName LIKE @customer"></textarea>
+          </div>
+          <div id="libPromptGroup" class="form-row">
+            <label for="libPromptInput">KI-Prüfauftrag:</label>
+            <textarea id="libPromptInput" rows="3" placeholder="Prüfe Regeln für {{prev.output}}"></textarea>
+          </div>
+          <div id="libParamsGroup" class="form-row">
+            <label for="libParamsInput">Parameter / Variablen-Mapping (JSON):</label>
+            <textarea id="libParamsInput" rows="2">{}</textarea>
+          </div>
+          <div id="libConditionGroup" class="form-row">
+            <label for="libConditionInput">Bedingung (Output enthält):</label>
+            <input id="libConditionInput" type="text" placeholder="z. B. &quot;eligible&quot;:true" />
+          </div>
+          <div class="actions">
+            <button id="saveLibraryNodeBtn" type="button" class="btn-primary">Vorlage speichern</button>
+            <button id="resetLibraryFormBtn" type="button" class="btn-secondary">Neu / Zurücksetzen</button>
+          </div>
+          <p id="libStatusMessage" class="hint" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="card">
+          <h2>Gruppen &amp; Node-Bibliothek verwalten</h2>
+          <div class="lib-admin-controls">
+            <input id="libAdminSearchInput" type="search" placeholder="Vorlagen filtern..." />
+            <select id="libAdminGroupFilter"></select>
+          </div>
+          <div class="lib-group-rename-row">
+            <input id="libRenameGroupInput" type="text" placeholder="Neuer Gruppenname für gefilterte Gruppe" />
+            <button id="renameGroupBtn" type="button" class="btn-secondary">Gruppe umbenennen</button>
+          </div>
+          <div id="libAdminListContainer" class="lib-admin-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Custom-Tool-Builder -->
     <section id="tab-tools" class="tab-panel">
       <div class="grid-two">
         <div class="card">

@@ -15,17 +15,26 @@
 
 ---
 
-## 2. n8n-artiger Node-Graph Workflow-Builder („Szenario: Rote Schuhe Retoure“)
+## 2. n8n-artiger Node-Graph Workflow-Builder („Szenario: Rote Schuhe Retoure“) + Node-Bibliothek-Seitenleiste
 ![n8n Node-Graph Workflow-Builder](img/02_n8n_workflow_shoes.png)
 
 **Was man sieht:**
-- Oben die Node-Palette (`+ Trigger`, `+ SQL-Abfrage`, `+ KI-Prüfung`, `+ ERP/Wiki Aktion`, `+ IF-Bedingung`, `+ Freigabe-Gate`, `+ Ergebnis`) sowie den Preset-Button **Szenario: Rote Schuhe Retoure**.
-- Auf dem Raster-Canvas alle 7 Nodes (`N1` Trigger $\rightarrow$ `N2` SQL Kunde $\rightarrow$ `N3` SQL Artikel Rot $\rightarrow$ `N4` KI Retourenfrist $\rightarrow$ `N5` IF Retoure erlaubt? $\rightarrow$ `N6` Dummy-Retourenlabel / `N7` Ergebnis), farblich verbundene SVG-Bézier-Kanten (`true` grün, `false` rot) und grüne Ausführungsrahmen.
-- Rechts der **Node-Inspektor** mit Read-Only-`SELECT`-SQL-Editor und Parameter-Mapping (`"{{n1.customer}}"`).
+- Oben die Node-Palette (`+ Trigger`, `+ SQL-Abfrage`, `+ KI-Prüfung`, `+ ERP/Wiki Aktion`, `+ IF-Bedingung`, `+ Freigabe-Gate`, `+ Ergebnis`), den Toggle **Node-Bibliothek (ein/aus)** sowie den Preset-Button **Szenario: Rote Schuhe Retoure**.
+- Links die ein-/ausblendbare **Node-Bibliothek-Seitenleiste** mit Suchfeld, Gruppenfilter, `+ Schnell-Node`-Formular und gruppierten Vorlagen (`ERP-Abfragen`, `KI & Wiki`, `Logik & Sicherheit`, `Versand & Aktionen`), die per `+` sofort in den Canvas eingefügt werden.
+- In der Mitte der Raster-Canvas mit farblich verbundenen SVG-Bézier-Kanten (`true` grün, `false` rot); rechts der **Node-Inspektor** mit Read-Only-`SELECT`-SQL-Editor und Parameter-Mapping.
 
 ---
 
-## 3. Deklarativer Custom-Tool-Builder
+## 3. Node-Bibliothek (Administration & Gruppenverwaltung)
+![Node-Bibliothek Administration](img/06_node_library.png)
+
+**Was man sieht:**
+- Links das vollständige Verwaltungsformular (`Node-Vorlage erstellen / bearbeiten`) mit Gruppenzuweisung (`datalist`), dynamischem SQL-/KI-/Aktions-/Bedingungseditor und Parameter-JSON.
+- Rechts die gruppierte Übersicht aller wiederverwendbaren Vorlagen inklusive Live-Suche, Gruppen-Umbenennung sowie **In Workflow**, **Bearbeiten** und **Löschen** pro Vorlage.
+
+---
+
+## 4. Deklarativer Custom-Tool-Builder
 ![Custom-Tool-Builder](img/03_custom_tools.png)
 
 **Was man sieht:**
@@ -34,7 +43,7 @@
 
 ---
 
-## 4. Freigaben & Security-Harness (Human-in-the-Loop & Red-Teaming)
+## 5. Freigaben & Security-Harness (Human-in-the-Loop & Red-Teaming)
 ![Freigaben und Security-Harness](img/04_security_approvals.png)
 
 **Was man sieht:**
@@ -43,7 +52,7 @@
 
 ---
 
-## 5. ERP-Adapter & 3-Datenbanken-Status
+## 6. ERP-Adapter & 3-Datenbanken-Status
 ![ERP-Adapter und 3-DB-Status](img/05_erp_adapter.png)
 
 **Was man sieht:**

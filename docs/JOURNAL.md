@@ -6,6 +6,22 @@
 
 ---
 
+## [2026-11-29 11:27] – Wiederverwendbare Node-Bibliothek (Canvas-Seitenleiste, Schnellerstellung & Admin-Tab)
+- **Durchgeführte Änderungen:**
+  - `OrchestratorDbContext` (`WorkflowNodeTemplates`), `OrchestratorDbSeeder`, `create_orchestrator_db.py` und `AgentSuiteApiEndpoints.cs` (`GET/POST/PUT/DELETE /api/node-library` inklusive `SafeSqlQueryValidator`) um 8 gruppierte, wiederverwendbare Node-Vorlagen erweitert (`ERP-Abfragen`, `KI & Wiki`, `Logik & Sicherheit`, `Versand & Aktionen`).
+  - Frontend (`index.html`, `styles.css`, `app.js`):
+    - Ein-/ausblendbare **Node-Bibliothek-Seitenleiste** im Tab *Visueller Workflow-Builder* mit Suchfeld, Gruppenfilter, Ein-Klick-Einfügen (`+`) und inline `+ Schnell-Node`-Erstellung.
+    - Neuer Haupt-Tab **Node-Bibliothek** zur vollständigen Administration (Erstellen, Bearbeiten, Löschen, Gruppen-Filter, Gruppen-Umbenennung und Direktübernahme in den Workflow).
+  - `.hidden`-Spezifitäts-Bug (`!important`) und Button-Umbruch in `.lib-admin-actions` nach visueller Chromium-Prüfung (`02_n8n_workflow_shoes.png`, `06_node_library.png`) behoben.
+  - Tests (`test_orchestrator_db.py`, `Phase2ArchitectureTests.cs`, `test_ui_ux.py`, `test_e2e_pipeline.py`) und Dokumentation (`UI_PREVIEW.md`, `README.md`, `TECHNICAL_DOCS.md`, `USER_GUIDE.md`) aktualisiert.
+- **Architekturentscheidungen (Warum):**
+  - Zentrale Speicherung als `WorkflowNodeTemplate` in Datenbank 3 + `localStorage`-Fallback im Frontend trennt wiederverwendbare Bausteine sauber von einzelnen Workflow-Instanzen.
+- **Verifikation:** `core/tests` (2), `wiki/tests` (1), `frontend/tests` (2), `tests/e2e` (4), `check_downloads.py` und `check_harness.py` alle **PASSED**; alle 6 UI-Screenshots visuell geprüft.
+- **Offene Punkte / Nächste Schritte:**
+  - Nach Merge-Freigabe `feat/node-library` in `dev` mergen und auf `origin/dev` pushen.
+
+---
+
 ## [2026-11-29 11:11] – Echte UI-Screenshots (`chromium-headless`), visuelle Layout-Fixes & Preview-Doku
 - **Durchgeführte Änderungen:**
   - `chromium-headless` (Fedora-Paket) installiert und 5 High-Res-Screenshots (`1440x950 @2x`) aller Frontend-Tabs nach `docs/img/` gerendert (`01_chat_sse.png` bis `05_erp_adapter.png`).

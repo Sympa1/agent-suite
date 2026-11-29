@@ -20,6 +20,7 @@ public class OrchestratorDbContext : DbContext
     public DbSet<CustomToolDefinition> CustomToolDefinitions => Set<CustomToolDefinition>();
     public DbSet<ExternalMcpServerConfig> ExternalMcpServers => Set<ExternalMcpServerConfig>();
     public DbSet<SecurityAuditLog> SecurityAuditLogs => Set<SecurityAuditLog>();
+    public DbSet<WorkflowNodeTemplate> WorkflowNodeTemplates => Set<WorkflowNodeTemplate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -58,6 +59,12 @@ public class OrchestratorDbContext : DbContext
         modelBuilder.Entity<SecurityAuditLog>(entity =>
         {
             entity.ToTable("SecurityAuditLogs");
+        });
+
+        modelBuilder.Entity<WorkflowNodeTemplate>(entity =>
+        {
+            entity.ToTable("WorkflowNodeTemplates");
+            entity.HasIndex(e => e.TemplateKey).IsUnique();
         });
     }
 }

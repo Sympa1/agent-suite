@@ -243,7 +243,7 @@ textarea {
 }
 
 .hidden {
-  display: none;
+  display: none !important;
 }
 
 /* n8n-artiger Node-Graph Workflow-Builder */
@@ -277,8 +277,13 @@ textarea {
   align-items: start;
 }
 
-@media (max-width: 960px) {
-  .n8n-workspace {
+.n8n-workspace.n8n-workspace-with-lib {
+  grid-template-columns: 270px minmax(0, 1fr) 310px;
+}
+
+@media (max-width: 1120px) {
+  .n8n-workspace,
+  .n8n-workspace.n8n-workspace-with-lib {
     grid-template-columns: 1fr;
   }
 }
@@ -402,4 +407,107 @@ textarea {
 
 .n8n-bottom-panels {
   margin-top: 0.25rem;
+}
+
+/* Wiederverwendbare Node-Bibliothek (Sidebar & Admin-Tab) */
+.n8n-lib-sidebar {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  max-height: 520px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.lib-sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lib-sidebar-header h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.quick-lib-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  padding: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.lib-groups-list,
+.lib-admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.lib-group-box {
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  padding: 0.45rem 0.55rem;
+  background: rgba(30, 41, 59, 0.55);
+}
+
+.lib-group-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 0.35rem;
+}
+
+.lib-node-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 0.35rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  margin-bottom: 0.35rem;
+  font-size: 0.82rem;
+}
+
+.lib-node-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.lib-node-type {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.lib-admin-controls,
+.lib-group-rename-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.lib-admin-controls input,
+.lib-group-rename-row input {
+  flex: 1 1 180px;
+}
+
+.lib-admin-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
 }

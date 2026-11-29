@@ -29,7 +29,7 @@ class EndToEndPipelineTests(unittest.TestCase):
         self.assertTrue(wiki_db.exists(), "wiki.db fehlt")
         self.assertTrue(orch_db.exists(), "orchestrator.db fehlt")
 
-        # Schritt 1: Deterministische Workflow-Definition aus DB 3 laden
+        # Schritt 1: Deterministische Workflow-Definition & Node-Bibliothek aus DB 3 laden
         conn_orch = sqlite3.connect(orch_db)
         try:
             sBuffyWorkflowJson = conn_orch.execute(
@@ -37,6 +37,9 @@ class EndToEndPipelineTests(unittest.TestCase):
             ).fetchone()[0]
             self.assertIn("Erp.GetOpenInvoicesByDunningLevel", sBuffyWorkflowJson)
             self.assertIn("Wiki.SearchProcessGuides", sBuffyWorkflowJson)
+
+            iBuffyTemplates = conn_orch.execute("SELECT COUNT(*) FROM WorkflowNodeTemplates").fetchone()[0]
+            self.assertGreaterEqual(iBuffyTemplates, 8)
         finally:
             conn_orch.close()
 

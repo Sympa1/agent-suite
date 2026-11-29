@@ -79,11 +79,11 @@ agent-suite/
 
 ## UI-Vorschau (Screenshots)
 
-| Multi-Agenten-Chat (SSE) | n8n-Workflow-Builder (SQL + KI + Label) | Freigaben & Security-Harness |
-| :---: | :---: | :---: |
-| <img src="docs/img/01_chat_sse.png" width="260" alt="Multi-Agenten-Chat" /> | <img src="docs/img/02_n8n_workflow_shoes.png" width="260" alt="n8n-Workflow-Builder" /> | <img src="docs/img/04_security_approvals.png" width="260" alt="Freigaben und Security-Harness" /> |
+| Multi-Agenten-Chat (SSE) | n8n-Workflow-Builder + Bibliothek | Node-Bibliothek (Admin) | Freigaben & Security-Harness |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/img/01_chat_sse.png" width="210" alt="Multi-Agenten-Chat" /> | <img src="docs/img/02_n8n_workflow_shoes.png" width="210" alt="n8n-Workflow-Builder" /> | <img src="docs/img/06_node_library.png" width="210" alt="Node-Bibliothek" /> | <img src="docs/img/04_security_approvals.png" width="210" alt="Freigaben und Security-Harness" /> |
 
-Ausführliche Beschreibungen zu allen 5 Screens findest du in [`docs/UI_PREVIEW.md`](docs/UI_PREVIEW.md).
+Ausführliche Beschreibungen zu allen 6 Screens findest du in [`docs/UI_PREVIEW.md`](docs/UI_PREVIEW.md).
 
 ---
 

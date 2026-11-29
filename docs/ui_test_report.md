@@ -1,9 +1,9 @@
 # UI-, State-Machine- & UX-Testbericht: `agent-suite`
 
-- **Datum & Uhrzeit:** 2026-11-29 11:11:37 UTC
+- **Datum & Uhrzeit:** 2026-11-29 11:27:00 UTC
 - **Prüfer:** `ux-reviewer` (Kritischer Endnutzer, Skill: `test-ui` + `ui-preview`)
 - **Plattform & Modus:** Linux – Headless Chromium 158 (`1440x950 @2x`) + DOM-/JS-Tests (`frontend/tests/`)
-- **Geprüfte UI-Komponenten:** `frontend/index.html`, `frontend/styles.css`, `frontend/app.js` (alle 5 Tabs & gerenderte PNGs unter `docs/img/`)
+- **Geprüfte UI-Komponenten:** `frontend/index.html`, `frontend/styles.css`, `frontend/app.js` (alle 6 Tabs inkl. Node-Bibliothek & gerenderte PNGs unter `docs/img/`)
 - **Gesamtergebnis:** `PASSED`
 
 ---
@@ -13,9 +13,9 @@
 | Testfall | Status | Geprüftes Verhalten |
 | :--- | :--- | :--- |
 | `test_frontend_zero_cdn_and_safe_dom_patterns` | `PASSED` | Zero-CDN-Konformität, Verzicht auf `eval`/`innerHTML`, gültige Endpunkt-Pfade |
-| `test_ui_tabs_accessibility_and_ux_guards` | `PASSED` | Alle 5 UI-Tabs, Doppelklick-Sperre (`withBusyButton`), `Operator-Key`, n8n-Canvas & SQL-/KI-Nodes |
+| `test_ui_tabs_accessibility_and_ux_guards` | `PASSED` | Alle 6 UI-Tabs (inkl. `Node-Bibliothek`), Seitenleiste im Canvas, Schnellerstellung, Doppelklick-Sperre, `Operator-Key`, n8n-Canvas & SQL-/KI-Nodes |
 | `test_frontend_http_delivery_end_to_end` | `PASSED` | HTTP-200-Auslieferung aller Frontend-Assets über lokalen HTTP-Server |
-| Visuelle Chromium-Inspektion (`docs/img/*.png`) | `PASSED` | Echte @2x-Screenshots aller 5 Screens gerendert und geprüft |
+| Visuelle Chromium-Inspektion (`docs/img/*.png`) | `PASSED` | Echte @2x-Screenshots aller 6 Screens gerendert und geprüft (`.hidden`-Spezifität & Button-Umbruch in `06_node_library.png` behoben) |
 
 ---
 

@@ -170,3 +170,44 @@ public class SecurityAuditLog
     [MaxLength(1000)]
     public string Detail { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// Repräsentiert eine wiederverwendbare, gruppierte Node-Vorlage aus der zentralen Node-Bibliothek.
+/// Warum: Ermöglicht das mehrfache Einsetzen und zentrale Administrieren von SQL-, KI- und Aktions-Nodes
+/// über mehrere Workflows hinweg.
+/// </summary>
+public class WorkflowNodeTemplate
+{
+    public int Id { get; set; }
+
+    [Required]
+    [MaxLength(100)]
+    public string TemplateKey { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(150)]
+    public string Label { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(100)]
+    public string GroupName { get; set; } = "Allgemein";
+
+    [Required]
+    [MaxLength(32)]
+    public string NodeType { get; set; } = "action";
+
+    [MaxLength(120)]
+    public string? Action { get; set; }
+
+    public string? SqlQuery { get; set; }
+
+    public string? PromptTemplate { get; set; }
+
+    [Required]
+    public string ParametersJson { get; set; } = "{}";
+
+    [MaxLength(300)]
+    public string? ConditionContains { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
